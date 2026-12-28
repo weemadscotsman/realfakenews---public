@@ -253,7 +253,7 @@ const NarrativeOverlayContent: React.FC = () => {
             </AnimatePresence>
 
             {/* Global Status HUD - Now Minimizable */}
-            <div className={`fixed bottom-4 left-4 z-[9998] flex flex-col gap-2 transition-opacity duration-300 ${isRealityRevealed ? 'opacity-0' : 'opacity-100'}`}>
+            <div className={`hidden md:flex fixed bottom-4 left-4 z-[9998] flex-col gap-2 transition-opacity duration-300 ${isRealityRevealed ? 'opacity-0' : 'opacity-100'}`}>
                 <AnimatePresence mode="wait">
                     {!isMinimized ? (
                         <motion.div

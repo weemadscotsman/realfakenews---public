@@ -10,7 +10,7 @@ const Masthead: React.FC = () => {
   const stability = 30 + (stabilitySeed % 18); // Varies between 30 and 47
 
   return (
-    <header className="masthead bg-white py-6">
+    <header className="masthead bg-white py-6 overflow-x-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Top Bar */}
         <div className="flex justify-between items-center text-xs text-gray-500 mb-4">
@@ -51,7 +51,7 @@ const Masthead: React.FC = () => {
 
         {/* Tagline Bar */}
         <div className="border-t border-b border-gray-200 py-2 mt-4">
-          <div className="flex justify-center gap-6 text-xs text-gray-600 uppercase tracking-wider">
+          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs sm:gap-6 text-gray-600 uppercase tracking-wider text-center">
             <span>Verified Unverified</span>
             <span className="text-gray-300">|</span>
             <span>Fact-Optional Journalism</span>

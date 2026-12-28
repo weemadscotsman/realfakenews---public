@@ -18,7 +18,7 @@
   <text x="84" y="85" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="22" fill="#09090b" letter-spacing="2">REAL FAKE NEWS</text>
   <rect x="64" y="130" width="96" height="8" rx="4" fill="#ef4444"/>
   <text x="64" y="275" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="88" fill="#ffffff" letter-spacing="1">BREAKING DESK</text>
-  <text x="66" y="335" font-family="Courier New,monospace" font-weight="700" font-size="28" fill="#ef4444" letter-spacing="2">LIVE ALERTS & APPLIANCE EMERGENCIES</text>
+  <text x="66" y="335" font-family="Courier New,monospace" font-weight="700" font-size="28" fill="#ef4444" letter-spacing="2">LIVE ALERTS &amp; APPLIANCE EMERGENCIES</text>
   <rect x="0" y="595" width="1200" height="80" fill="rgba(0,0,0,0.68)"/>
   <rect x="0" y="595" width="1200" height="4" fill="#ef4444"/>
   <text x="64" y="644" font-family="Courier New,monospace" font-weight="700" font-size="22" fill="#fbbf24" letter-spacing="1">SATIRICAL FICTION • ORIGINAL RFNN ARTWORK • NO THIRD-PARTY PHOTOS</text>

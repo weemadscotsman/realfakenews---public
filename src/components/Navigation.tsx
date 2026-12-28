@@ -51,7 +51,7 @@ const Navigation = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14">
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden md:flex items-center gap-4 overflow-x-auto whitespace-nowrap pr-4 min-w-0 flex-1">
             {navItems.map((item) => (
               <button
                 key={item.label}
@@ -74,7 +74,7 @@ const Navigation = () => {
           </div>
 
           {/* User Actions */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 shrink-0">
             {isAuthenticated && user ? (
               <div className="flex items-center gap-3">
                 {user.isPremium && (

@@ -176,7 +176,7 @@ export function XpNotification({
       initial={{ opacity: 0, y: 50, scale: 0.9 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -20 }}
-      className="fixed bottom-32 right-4 z-50 bg-gradient-to-r from-purple-600 to-blue-600 text-white px-4 py-3 rounded-lg shadow-xl border border-white/20"
+      className="hidden md:block fixed bottom-32 right-4 z-50 bg-gradient-to-r from-purple-600 to-blue-600 text-white px-4 py-3 rounded-lg shadow-xl border border-white/20"
     >
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl">

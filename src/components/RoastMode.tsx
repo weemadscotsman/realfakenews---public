@@ -119,7 +119,7 @@ export const RoastMode = ({ timeOnSite, articlesRead, headlinesScrolled }: Roast
     return (
       <button
         onClick={openRoast}
-        className="fixed bottom-4 right-4 z-50 bg-red-600 hover:bg-red-700 text-white p-3 rounded-full shadow-lg transition-all hover:scale-110 animate-pulse"
+        className="hidden md:flex fixed bottom-4 right-4 z-50 bg-red-600 hover:bg-red-700 text-white p-3 rounded-full shadow-lg transition-all hover:scale-110 animate-pulse"
         title="Click if you hate yourself"
       >
         <Flame size={24} />

@@ -56,7 +56,7 @@ export function RealityDriftOverlay() {
     <>
       {/* Reality Drift Status */}
       <div 
-        className={`fixed top-20 right-4 z-50 pointer-events-none transition-all duration-200 ${
+        className={`hidden md:block fixed top-20 right-4 z-50 pointer-events-none transition-all duration-200 ${
           glitchActive ? 'translate-x-1' : ''
         }`}
       >

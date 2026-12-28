@@ -157,7 +157,7 @@ const SAFETY_LEVELS = [
 ];
 
 const SATIRE_SAFETY_RULE =
-  'HARD RULE ON REAL PEOPLE: NEVER invent quotes, insults, opinions, actions, or personal behaviour for ANY real named person (no real politicians, celebrities, actors, athletes, CEOs, or executives — not even as a joke or mixed with talking appliances). Do NOT repeat criminal charges, fraud, or smuggling allegations against real companies or people. Rewrite the underlying topic as a 100% fictional story starring our newsroom cast, talking kitchen appliances, or obviously invented fictional characters and institutions.';
+  'HARD RULE ON REAL PEOPLE & COMPANIES: NEVER invent quotes, insults, opinions, actions, personal behaviour, or fictional staff/executives for ANY real named person OR real named company (no real politicians, celebrities, actors, athletes, CEOs, executives, or fake bosses for real firms — not even as a joke or mixed with talking appliances). Do NOT repeat criminal charges, fraud, or smuggling allegations against real companies or people. Rewrite the underlying topic as a 100% fictional story starring our newsroom cast, talking kitchen appliances, or obviously invented fictional characters and institutions.';
 
 function pickSafetyLevel(): string {
   return SAFETY_LEVELS[Math.floor(Math.random() * SAFETY_LEVELS.length)];

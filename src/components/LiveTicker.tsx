@@ -59,7 +59,7 @@ export function LiveTicker() {
 
   return (
     <div 
-      className={`fixed bottom-0 left-0 right-0 z-50 bg-black border-t-2 border-red-600 transition-all duration-300 ${
+      className={`hidden md:block fixed bottom-0 left-0 right-0 z-50 bg-black border-t-2 border-red-600 transition-all duration-300 ${
         isVisible ? 'translate-y-0' : 'translate-y-[calc(100%-40px)]'
       }`}
     >

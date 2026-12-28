@@ -9,7 +9,7 @@
  */
 
 import { headers } from './lib/shared';
-import { getLatestEdition } from './lib/edition-store';
+import { getLatestEdition, takedownAndSanitizeEditions } from './lib/edition-store';
 import { dispatchEdition, getJob, secretsMatch, type EditionType } from './lib/newsroom-jobs';
 
 const json = (status: number, body: unknown) =>
@@ -51,7 +51,23 @@ export default async (req: Request): Promise<Response> => {
       return json(200, { success: true, job: visible });
     }
 
-    const body = (await req.json().catch(() => null)) as { edition?: string; sections?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as {
+      action?: string;
+      slugs?: unknown;
+      stripThirdPartyImages?: unknown;
+      edition?: string;
+      sections?: unknown;
+    } | null;
+
+    if (body?.action === 'takedown') {
+      const slugs = Array.isArray(body.slugs) ? body.slugs.map(String) : [];
+      const result = await takedownAndSanitizeEditions({
+        slugs,
+        stripThirdPartyImages: Boolean(body.stripThirdPartyImages),
+      });
+      return json(200, { success: true, action: 'takedown', ...result });
+    }
+
     const edition = body?.edition ?? 'special';
     if (!['morning', 'evening', 'special'].includes(edition)) {
       return json(400, { error: 'edition must be morning, evening or special' });

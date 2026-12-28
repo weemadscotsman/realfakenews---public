@@ -466,13 +466,16 @@ await test('generate-clip returns 20s 4-beat live-nim clip and caches into Blobs
   assert.equal(pool.clips[0].id, res.json.clip.id);
 });
 
-await test('generate-clip fails closed on safety errors and flagged clips', async () => {
+await test('generate-clip locks strict mode to admin and fails closed on safety errors', async () => {
+  const unauthStrict = await call('generate-clip', { qs: '?strict=1', method: 'POST', body: { topic: 'test' } });
+  assert.equal(unauthStrict.status, 401);
+
   safety = 'http500';
-  const strictFail = await call('generate-clip', { qs: '?strict=1', method: 'POST', body: { topic: 'test' } });
+  const strictFail = await call('generate-clip', { qs: '?strict=1', method: 'POST', headers: auth, body: { topic: 'test' } });
   assert.equal(strictFail.status, 503);
 
   safety = 'flag-clip';
-  const strictFlagged = await call('generate-clip', { qs: '?strict=1', method: 'POST', body: { topic: 'test' } });
+  const strictFlagged = await call('generate-clip', { qs: '?strict=1', method: 'POST', headers: auth, body: { topic: 'test' } });
   assert.equal(strictFlagged.status, 503);
 
   const safeFallback = await call('generate-clip', { method: 'POST', body: { topic: 'test' } });
@@ -589,6 +592,57 @@ await test('canon records recentCharacterQuotes and avoids duplicate appliance c
   );
   const uniqueLines = new Set(allApplianceLines);
   assert.equal(uniqueLines.size, allApplianceLines.length, 'duplicate appliance template found in same edition');
+});
+
+await test('admin takedown removes targeted stories everywhere and strips third-party images', async () => {
+  await call('newsroom-morning');
+  await work();
+
+  const ed = await read('latest-edition');
+  const victim = ed.stories.find((s: any) => s.section === 'tech');
+  assert.ok(victim);
+  // Inject a simulated BBC image URL on another story to verify stripping
+  const mutated = {
+    ...ed,
+    stories: ed.stories.map((s: any) =>
+      s.section === 'politics' ? { ...s, image: 'https://ichef.bbci.co.uk/news/demo.jpg' } : s
+    ),
+  };
+  await store().setJSON('latest-edition', mutated);
+  await store().setJSON(`edition:${ed.id}`, mutated);
+
+  const unauth = await call('newsroom-cycle', {
+    method: 'POST',
+    body: { action: 'takedown', slugs: [victim.slug], stripThirdPartyImages: true },
+  });
+  assert.equal(unauth.status, 401);
+
+  const ok = await call('newsroom-cycle', {
+    method: 'POST',
+    headers: auth,
+    body: { action: 'takedown', slugs: [victim.slug], stripThirdPartyImages: true },
+  });
+  assert.equal(ok.status, 200);
+  assert.ok(ok.json.removedSlugs.includes(victim.slug));
+  assert.ok(ok.json.strippedImagesCount >= 1);
+
+  const articleCheck = await call('get-latest-edition', { qs: `?slug=${victim.slug}` });
+  assert.equal(articleCheck.status, 404);
+
+  const updated = await read('latest-edition');
+  assert.ok(!updated.stories.some((s: any) => s.slug === victim.slug));
+  assert.ok(!updated.stories.some((s: any) => String(s.image || '').includes('bbci.co.uk')));
+  assert.ok(updated.stories.every((s: any) => String(s.image || '').startsWith('/images/desks/')));
+});
+
+await test('broadcast-api purpTvFeed has zero duplicate streamUrl entries', async () => {
+  await call('newsroom-morning');
+  await work();
+  const pl = await call('broadcast-api', { qs: '/playlist' });
+  assert.equal(pl.status, 200);
+  const urls: string[] = pl.json.purpTvFeed.items.map((i: any) => i.streamUrl);
+  assert.equal(new Set(urls).size, urls.length, `duplicate streamUrl found: ${urls.join(', ')}`);
+  assert.equal(urls.length, 2);
 });
 
 console.log(`\n${passed} tests passed.`);

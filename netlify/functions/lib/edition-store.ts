@@ -629,6 +629,150 @@ export async function recordPromoImpressions(editionId: string, promoIds: string
   });
 }
 
+export const SECTION_FALLBACK_IMAGES: Record<string, string> = {
+  breaking: '/images/desks/breaking.svg',
+  politics: '/images/desks/politics.svg',
+  tech: '/images/desks/tech.svg',
+  science: '/images/desks/science.svg',
+  business: '/images/desks/business.svg',
+  entertainment: '/images/desks/entertainment.svg',
+  sports: '/images/desks/sports.svg',
+  conspiracy: '/images/desks/conspiracy.svg',
+  resistance: '/images/desks/resistance.svg',
+};
+
+export async function deleteBlobKey(key: string): Promise<void> {
+  const store = getBlobStore();
+  if (store) {
+    await store.delete(key);
+    return;
+  }
+  await fs.rm(localFilePath(key), { force: true });
+}
+
+export async function takedownAndSanitizeEditions(opts: {
+  slugs?: string[];
+  stripThirdPartyImages?: boolean;
+}): Promise<{
+  removedSlugs: string[];
+  updatedEditions: string[];
+  strippedImagesCount: number;
+}> {
+  const targetSlugs = new Set((opts.slugs || []).map((s) => s.trim()).filter(Boolean));
+  const stripImages = Boolean(opts.stripThirdPartyImages);
+  const removedSlugs = new Set<string>();
+  const removedHeadlines = new Set<string>();
+  const updatedEditions = new Set<string>();
+  let strippedImagesCount = 0;
+
+  const sanitizeStories = (stories: PublishedStory[]): { next: PublishedStory[]; changed: boolean } => {
+    let changed = false;
+    const next: PublishedStory[] = [];
+    for (const story of stories) {
+      if (targetSlugs.has(story.slug)) {
+        removedSlugs.add(story.slug);
+        if (story.headline) removedHeadlines.add(story.headline);
+        changed = true;
+        continue;
+      }
+      if (stripImages && story.image && !story.image.startsWith('/')) {
+        strippedImagesCount++;
+        changed = true;
+        next.push({
+          ...story,
+          image: SECTION_FALLBACK_IMAGES[story.section] || SECTION_FALLBACK_IMAGES.breaking,
+        });
+      } else {
+        next.push(story);
+      }
+    }
+    return { next, changed };
+  };
+
+  // Delete direct article blobs for taken-down slugs
+  for (const slug of targetSlugs) {
+    await deleteBlobKey(`article:${slug}`);
+  }
+
+  // Update every archived edition listed in edition-index
+  const index = await getEditionIndex();
+  const editionIds = new Set<string>(index.map((e) => e.id));
+  const latestBefore = await getLatestEdition();
+  if (latestBefore?.id) editionIds.add(latestBefore.id);
+
+  for (const edId of editionIds) {
+    let updatedEd: PublishedEdition | null = null;
+    await updateJson<PublishedEdition>(`edition:${edId}`, (curr) => {
+      if (!curr) return null;
+      const res = sanitizeStories(curr.stories || []);
+      if (!res.changed) return null;
+      updatedEd = { ...curr, stories: res.next };
+      return updatedEd;
+    });
+    if (updatedEd) {
+      updatedEditions.add(edId);
+      if (stripImages) {
+        const storiesToSave = (updatedEd as PublishedEdition).stories;
+        await Promise.all(
+          storiesToSave.map((story) =>
+            updateJson<PublishedStory>(`article:${story.slug}`, (cur) =>
+              cur && cur.image && !cur.image.startsWith('/')
+                ? { ...cur, image: story.image }
+                : cur
+                ? null
+                : story
+            )
+          )
+        );
+      }
+    }
+  }
+
+  // Update latest-edition pointer
+  await updateJson<PublishedEdition>(KEY_LATEST, (curr) => {
+    if (!curr) return null;
+    const res = sanitizeStories(curr.stories || []);
+    if (!res.changed) return null;
+    updatedEditions.add(curr.id);
+    return { ...curr, stories: res.next };
+  });
+
+  // Update edition-index counts
+  if (updatedEditions.size > 0) {
+    const counts = new Map<string, number>();
+    for (const edId of updatedEditions) {
+      const ed = await getEditionById(edId);
+      if (ed) counts.set(edId, ed.stories.length);
+    }
+    await updateJson<EditionIndexEntry[]>(KEY_INDEX, (curr) => {
+      if (!curr) return null;
+      return curr.map((entry) =>
+        counts.has(entry.id) ? { ...entry, storiesCount: counts.get(entry.id)! } : entry
+      );
+    });
+  }
+
+  // Scrub removed headlines from canon recentEditions
+  if (removedHeadlines.size > 0) {
+    await updateJson<CanonMemory>(KEY_CANON, (curr) => {
+      if (!curr) return null;
+      return {
+        ...curr,
+        recentEditions: (curr.recentEditions || []).map((re) => ({
+          ...re,
+          topHeadlines: (re.topHeadlines || []).filter((h) => !removedHeadlines.has(h)),
+        })),
+      };
+    });
+  }
+
+  return {
+    removedSlugs: Array.from(removedSlugs),
+    updatedEditions: Array.from(updatedEditions),
+    strippedImagesCount,
+  };
+}
+
 export async function recordPromoClick(
   promoId: string,
   meta?: { editionId?: string; slot?: string }
@@ -682,7 +826,7 @@ export function buildSeedEdition(): PublishedEdition {
       reporterAvatar: '🚨',
       reporterRole: 'Live Alert Hub',
       readTime: 3,
-      image: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&q=80',
+      image: SECTION_FALLBACK_IMAGES.breaking,
       safetyLevel: '🟡 Mildly Toasted — Signal Restored',
       modelUsed: 'seed-fallback',
       providerUsed: 'seed',

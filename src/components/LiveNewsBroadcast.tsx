@@ -164,7 +164,7 @@ function buildClipsFromEdition(edition: PublishedEdition | null): LiveNewsClip[]
         avatar: rx.avatar,
         line: rx.quote,
       },
-      tickerLine: `RFNN 24/7 • ${headline.toUpperCase()} • SATIRICAL FICTION • ${edition.headlineTheme.toUpperCase()}`,
+      tickerLine: `RFNN STUDIO • ${headline.toUpperCase()} • SATIRICAL FICTION • ${edition.headlineTheme.toUpperCase()}`,
       promo,
       modelUsed: story.modelUsed || 'edition-replay',
       safetyChecked: true,
@@ -590,7 +590,7 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px monospace';
-      ctx.fillText('LIVE 24/7', 66, 40);
+      ctx.fillText('PREVIEW', 66, 40);
 
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 20px sans-serif';
@@ -851,7 +851,7 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 36px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Warming up Real Fake News 24/7 Studio...', CANVAS_W / 2, CANVAS_H / 2);
+        ctx.fillText('Warming up Real Fake News Broadcast Studio...', CANVAS_W / 2, CANVAS_H / 2);
         ctx.textAlign = 'left';
       }
 
@@ -936,7 +936,7 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
                   : 'bg-black/50 text-gray-300 hover:bg-gray-800'
               }`}
             >
-              <Tv className="w-3.5 h-3.5" /> 24/7 Canvas Studio
+              <Tv className="w-3.5 h-3.5" /> Rolling Canvas Preview
             </button>
             <button
               onClick={() => {

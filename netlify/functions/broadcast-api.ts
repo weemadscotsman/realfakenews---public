@@ -96,7 +96,7 @@ function parseSubpath(url: URL): string {
   return raw.replace(/^\/+|\/+$/g, '');
 }
 
-function buildStationIdStandby(nowIso: string): BroadcastItem {
+function buildStationIdStandby(nowIso: string, isStandbyOnly = false): BroadcastItem {
   return {
     id: 'rfn-station-id-standby',
     kind: 'station-id',
@@ -105,15 +105,15 @@ function buildStationIdStandby(nowIso: string): BroadcastItem {
     fictionLabel: FICTION_LABEL,
     durationSec: 20,
     anchor: 'Unit 404',
-    videoUrl: `${BASE_URL}/broadcast/sample-gate1/clip.mp4`,
-    audioUrl: `${BASE_URL}/broadcast/sample-gate1/radio.mp3`,
-    captionsUrl: `${BASE_URL}/broadcast/sample-gate1/captions.vtt`,
-    transcriptUrl: `${BASE_URL}/broadcast/sample-gate1/transcript.txt`,
+    videoUrl: isStandbyOnly ? `${BASE_URL}/broadcast/sample-gate1/clip.mp4` : null,
+    audioUrl: isStandbyOnly ? `${BASE_URL}/broadcast/sample-gate1/radio.mp3` : null,
+    captionsUrl: isStandbyOnly ? `${BASE_URL}/broadcast/sample-gate1/captions.vtt` : null,
+    transcriptUrl: isStandbyOnly ? `${BASE_URL}/broadcast/sample-gate1/transcript.txt` : null,
     coverUrl: `${BASE_URL}/broadcast/sample-gate1/cover.jpg`,
     transcript:
       'You are tuned to Real Fake News Network. Broadcast generation is currently in standby mode.',
     sourceUrl: BASE_URL,
-    isRenderReady: true,
+    isRenderReady: isStandbyOnly,
     publishedAt: nowIso,
   };
 }
@@ -260,8 +260,8 @@ function buildPlaylist(
     }
   }
 
-  // Station ID bumper
-  items.push(buildStationIdStandby(nowIso));
+  // Station ID bumper (no duplicate videoUrl in the normal playlist)
+  items.push(buildStationIdStandby(nowIso, false));
   return items;
 }
 
@@ -367,7 +367,7 @@ export default async (req: Request): Promise<Response> => {
     readVersioned<{ clips?: any[] }>(CLIP_POOL_KEY).catch(() => ({ value: null })),
   ]);
   const poolClips = Array.isArray(poolRes.value?.clips) ? poolRes.value!.clips! : [];
-  const playlist = killSwitch ? [buildStationIdStandby(new Date().toISOString())] : buildPlaylist(edition, poolClips);
+  const playlist = killSwitch ? [buildStationIdStandby(new Date().toISOString(), true)] : buildPlaylist(edition, poolClips);
   const totalBufferSec = playlist.reduce((sum, item) => sum + item.durationSec, 0);
 
   // /health
@@ -424,22 +424,29 @@ export default async (req: Request): Promise<Response> => {
     });
   }
 
-  // /playlist — full playlist + PURP TV HTTPS feed schema
+  // /playlist — full playlist + deduplicated PURP TV HTTPS feed schema
   if (subpath === 'playlist') {
-    const renderReady = playlist.filter((i) => i.isRenderReady && i.videoUrl);
+    const seenUrls = new Set<string>();
+    const renderReady = playlist.filter((i) => {
+      if (!i.isRenderReady || !i.videoUrl || seenUrls.has(i.videoUrl)) return false;
+      seenUrls.add(i.videoUrl);
+      return true;
+    });
     return jsonRes(200, {
       success: true,
       label: FICTION_LABEL,
-      playoutMode: 'scheduled-playlist',
+      playoutMode: 'scheduled-preview-playlist',
+      honestyNote: 'Preview playlist with 2 unique rendered MP4 masters — not yet a full 24/7 broadcast channel.',
       killSwitchActive: killSwitch,
       bufferItems: playlist.length,
       bufferSeconds: totalBufferSec,
       items: playlist,
       purpTvFeed: {
         version: '1.0',
-        channelName: 'RFN LIVE',
+        channelName: 'RFN LIVE (Preview)',
         tagline: 'The News You Deserve, Not The News You Need.',
         aspectRatio: '16:9',
+        status: 'preview-2-rendered-masters',
         deviceTestStatus: 'pending-purp-tv-hardware-test',
         items: renderReady.map((i) => ({
           id: i.id,

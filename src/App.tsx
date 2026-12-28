@@ -85,8 +85,8 @@ function App() {
         <AuthProvider>
           <GameEconomyProvider>
             <NewsroomProvider>
-            {/* Scarcity Mechanic: Grid Stability Widget */}
-            <div className="fixed top-4 right-4 z-50 bg-black/80 text-white px-3 py-1 rounded-full border border-zinc-700 flex items-center gap-2 text-xs font-mono shadow-xl pointer-events-none">
+            {/* Scarcity Mechanic: Grid Stability Widget (desktop only so mobile header stays clear) */}
+            <div className="hidden md:flex fixed top-4 right-4 z-50 bg-black/80 text-white px-3 py-1 rounded-full border border-zinc-700 items-center gap-2 text-xs font-mono shadow-xl pointer-events-none">
               <BatteryWarning size={12} className={gridStability < 30 ? "text-red-500 animate-pulse" : "text-yellow-500"} />
               <span className="opacity-70 uppercase tracking-wider">Grid Stability:</span>
               <span className={gridStability < 30 ? "text-red-500 font-bold" : "text-yellow-400 font-bold"}>{gridStability}%</span>

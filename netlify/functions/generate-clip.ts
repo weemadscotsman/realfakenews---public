@@ -72,8 +72,8 @@ interface ClipPool {
 
 const POOL_KEY = 'live-clip-pool';
 const MAX_POOL_SIZE = 12;
-const IP_WINDOW_MS = 120_000;
-const IP_MAX_GENERATIONS = 4;
+const IP_WINDOW_MS = 180_000;
+const IP_MAX_GENERATIONS = 3;
 
 const ipHits = new Map<string, number[]>();
 
@@ -298,7 +298,7 @@ function buildFallbackClip(edition: PublishedEdition | null): LiveNewsClip {
       avatar: other.avatar,
       line: interruptLine,
     },
-    tickerLine: `RFNN 24/7 • ${headline.toUpperCase()} • SATIRICAL FICTION • REALITY STABILITY: MILDLY TOASTED`,
+    tickerLine: `RFNN STUDIO • ${headline.toUpperCase()} • SATIRICAL FICTION • REALITY STABILITY: MILDLY TOASTED`,
     promo: promoData,
     modelUsed: 'edition-fallback',
     safetyChecked: true,
@@ -375,7 +375,7 @@ function normalizeClipFromJson(
   });
 
   const tickerLine = String(
-    parsed.tickerLine || `RFNN 24/7 • ${headline.toUpperCase()} • SATIRICAL FICTION • ${interrupter.name.toUpperCase()} OBJECTS`
+    parsed.tickerLine || `RFNN STUDIO • ${headline.toUpperCase()} • SATIRICAL FICTION • ${interrupter.name.toUpperCase()} OBJECTS`
   )
     .trim()
     .slice(0, 180);
@@ -427,11 +427,18 @@ export default async (req: Request): Promise<Response> => {
 
   const topic = sanitizeTopic(body.topic ?? url.searchParams.get('topic'));
   const excludeId = sanitizeTopic(body.exclude ?? url.searchParams.get('exclude'));
-  const strict = url.searchParams.get('strict') === '1' || body.strict === true;
+  const wantStrict = url.searchParams.get('strict') === '1' || body.strict === true;
   const isAdmin = secretsMatch(
     req.headers.get('x-newsroom-secret'),
     process.env.NEWSROOM_ADMIN_SECRET
   );
+  if (wantStrict && !isAdmin) {
+    return new Response(
+      JSON.stringify({ error: 'strict mode requires x-newsroom-secret' }),
+      { status: 401, headers: RESPONSE_HEADERS }
+    );
+  }
+  const strict = wantStrict && isAdmin;
   const cooldownMs = Math.max(0, Number(process.env.CLIP_COOLDOWN_MS ?? 8000) || 0);
 
   // Best-effort read of the cached pool for cooldown / rate-limit protection

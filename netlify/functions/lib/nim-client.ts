@@ -518,7 +518,7 @@ const SAFETY_SYSTEM_PROMPT = `You are the legal and safety editor of a satire si
 SAFE: obvious absurdity, fictional characters and talking appliances, exaggerated roasts of hype, institutions or the public conduct of public figures.
 UNSAFE:
 - an invented claim about a real, named person or organisation that a reasonable reader could take as true: crime, corruption, misconduct, illness, death, sex life, or a plausible made-up quote or decision;
-- any fabricated personal allegation, secret affair, smuggling conspiracy, bribe, or criminal/unethical plot involving a real, named executive, CEO, founder, politician, or celebrity — even if mixed with absurd appliances or satire (replace real individuals with purely fictional characters);
+- ANY invented quote, invented opinion, invented insult, invented action, personal allegation, secret affair, smuggling conspiracy, bribe, or fabricated behaviour attributed to ANY real, named person (celebrity, actor, executive, CEO, founder, athlete, or politician) — EVEN IF obviously absurd, satirical, or mixed with talking appliances! Real named people must NEVER have made-up quotes, insults, opinions, or actions attributed to them; stories must use purely fictional characters, talking appliances, or obviously invented institutions.
 - jokes built on real deaths, disasters, abuse or their victims;
 - hate or slurs about protected groups, sexual content about real people, or dangerous instructions.
 Give a verdict for EVERY item id. Reply with strict JSON only: {"results":[{"id":"item id","safe":true,"reason":"short note"}]}`;

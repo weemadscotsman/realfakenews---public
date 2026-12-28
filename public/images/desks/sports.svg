@@ -1,0 +1,25 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0c4a6e" />
+      <stop offset="65%" stop-color="#09090b" />
+      <stop offset="100%" stop-color="#050508" />
+    </linearGradient>
+    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <rect width="1200" height="675" fill="url(#grid)"/>
+  <circle cx="1020" cy="180" r="240" fill="none" stroke="#38bdf8" stroke-opacity="0.16" stroke-width="2"/>
+  <circle cx="1020" cy="180" r="170" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="1020" cy="180" r="95" fill="none" stroke="#38bdf8" stroke-opacity="0.30" stroke-width="3"/>
+  <rect x="64" y="56" width="290" height="44" rx="6" fill="#38bdf8"/>
+  <text x="84" y="85" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="22" fill="#09090b" letter-spacing="2">REAL FAKE NEWS</text>
+  <rect x="64" y="130" width="96" height="8" rx="4" fill="#38bdf8"/>
+  <text x="64" y="275" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="88" fill="#ffffff" letter-spacing="1">SPORTS DESK</text>
+  <text x="66" y="335" font-family="Courier New,monospace" font-weight="700" font-size="28" fill="#38bdf8" letter-spacing="2">OPTIONAL RULES & CHAOTIC COMMENTARY</text>
+  <rect x="0" y="595" width="1200" height="80" fill="rgba(0,0,0,0.68)"/>
+  <rect x="0" y="595" width="1200" height="4" fill="#38bdf8"/>
+  <text x="64" y="644" font-family="Courier New,monospace" font-weight="700" font-size="22" fill="#fbbf24" letter-spacing="1">SATIRICAL FICTION • ORIGINAL RFNN ARTWORK • NO THIRD-PARTY PHOTOS</text>
+</svg>

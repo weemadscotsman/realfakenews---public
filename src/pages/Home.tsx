@@ -112,8 +112,8 @@ function Home() {
 
   return (
     <div className={`min-h-screen ${isRealityRevealed ? 'bg-black' : 'bg-gray-50'}`}>
-      {/* Special chaos mode toggles */}
-      <div className="fixed top-4 left-4 z-50 flex gap-2">
+      {/* Special chaos mode toggles (desktop only so mobile logo/headline stay clear) */}
+      <div className="hidden md:flex fixed top-4 left-4 z-50 gap-2">
         <button
           onClick={() => setViewMode('freakyfour')}
           className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white px-4 py-2 rounded-full text-sm font-bold transition-all border border-white/20 backdrop-blur flex items-center gap-2"

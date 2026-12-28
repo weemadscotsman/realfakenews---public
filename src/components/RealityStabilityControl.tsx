@@ -40,7 +40,7 @@ export function RealityStabilityControl() {
       {/* Toggle Button */}
       <button
         onClick={() => setIsVisible(!isVisible)}
-        className="fixed bottom-24 right-4 z-50 bg-black/80 border border-red-600 text-red-400 p-2 rounded-lg hover:bg-red-900/50 transition-colors"
+        className="hidden md:flex items-center fixed bottom-24 right-4 z-50 bg-black/80 border border-red-600 text-red-400 p-2 rounded-lg hover:bg-red-900/50 transition-colors"
         title="Reality Stability Control"
       >
         <Activity className="w-5 h-5" />
@@ -49,7 +49,7 @@ export function RealityStabilityControl() {
 
       {/* Control Panel */}
       {isVisible && (
-        <div className="fixed bottom-36 right-4 z-50 bg-black/95 border-2 border-red-600 rounded-lg p-4 w-64">
+        <div className="hidden md:block fixed bottom-36 right-4 z-50 bg-black/95 border-2 border-red-600 rounded-lg p-4 w-64">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-red-400 font-mono">REALITY CONTROL</h3>
             <button 

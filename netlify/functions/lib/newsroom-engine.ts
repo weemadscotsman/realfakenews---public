@@ -50,15 +50,15 @@ function getWriterGapMs(): number {
 }
 
 const SECTION_IMAGES: Record<string, string> = {
-  breaking: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&q=80',
-  politics: 'https://images.unsplash.com/photo-1541872703-74c5963631df?w=800&q=80',
-  tech: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&q=80',
-  science: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=800&q=80',
-  business: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&q=80',
-  entertainment: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=800&q=80',
-  sports: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=800&q=80',
-  conspiracy: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
-  resistance: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&q=80',
+  breaking: '/images/desks/breaking.svg',
+  politics: '/images/desks/politics.svg',
+  tech: '/images/desks/tech.svg',
+  science: '/images/desks/science.svg',
+  business: '/images/desks/business.svg',
+  entertainment: '/images/desks/entertainment.svg',
+  sports: '/images/desks/sports.svg',
+  conspiracy: '/images/desks/conspiracy.svg',
+  resistance: '/images/desks/resistance.svg',
 };
 
 const REPORTERS: Record<
@@ -157,7 +157,7 @@ const SAFETY_LEVELS = [
 ];
 
 const SATIRE_SAFETY_RULE =
-  'SATIRE SAFETY: You may ruthlessly roast public behaviour, hype, institutions, celebrities, and politicians, BUT every invented allegation or plot must be unmistakably absurd, fictional, and comedic — never invent believable real-world crimes or factual defamation. NEVER invent personal scandals, secret relationships, smuggling plots, bribes, or unethical conspiracies involving real named executives, CEOs, founders, politicians, or celebrities — even mixed with talking appliances. If a real-world headline involves a criminal charge, fraud, or smuggling case against a named company or person, DO NOT repeat the allegation against the real entity; pivot strictly onto purely fictional appliances, newsroom characters, or obviously invented organisations.';
+  'HARD RULE ON REAL PEOPLE: NEVER invent quotes, insults, opinions, actions, or personal behaviour for ANY real named person (no real politicians, celebrities, actors, athletes, CEOs, or executives — not even as a joke or mixed with talking appliances). Do NOT repeat criminal charges, fraud, or smuggling allegations against real companies or people. Rewrite the underlying topic as a 100% fictional story starring our newsroom cast, talking kitchen appliances, or obviously invented fictional characters and institutions.';
 
 function pickSafetyLevel(): string {
   return SAFETY_LEVELS[Math.floor(Math.random() * SAFETY_LEVELS.length)];
@@ -270,7 +270,7 @@ function fallbackStoryForSection(
     reporterAvatar: reporter.avatar,
     reporterRole: reporter.role,
     readTime: 3,
-    image: rss.image || SECTION_IMAGES[section] || SECTION_IMAGES.breaking,
+    image: SECTION_IMAGES[section] || SECTION_IMAGES.breaking,
     originalHeadline: rss.title,
     originalSource: rss.source,
     safetyLevel: pickSafetyLevel(),
@@ -521,7 +521,7 @@ Return STRICT JSON only:
           reporterAvatar: reporter.avatar,
           reporterRole: reporter.role,
           readTime: Math.max(2, Math.min(5, Math.ceil(String(parsed.content).length / 450))),
-          image: rss.image || SECTION_IMAGES[section] || SECTION_IMAGES.breaking,
+          image: SECTION_IMAGES[section] || SECTION_IMAGES.breaking,
           originalHeadline: rss.title,
           originalSource: rss.source,
           safetyLevel: pickSafetyLevel(),

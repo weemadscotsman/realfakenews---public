@@ -169,20 +169,12 @@ async function fetchSingleFeed(
       .slice(0, ITEMS_PER_FEED)
       .filter((item) => Boolean(item.title && item.title.trim().length > 8))
       .map((item: any) => {
-        let image: string | undefined;
-        if (item.enclosure?.url && (!item.enclosure.type || item.enclosure.type.startsWith('image'))) {
-          image = item.enclosure.url;
-        } else if (item.mediaContent?.['$']?.url) {
-          image = item.mediaContent['$'].url;
-        } else if (item.mediaThumbnail?.['$']?.url) {
-          image = item.mediaThumbnail['$'].url;
-        }
+        // Never hotlink third-party news photos (e.g. BBC ichef) onto an ad-supported site.
         return {
           title: item.title.trim(),
           snippet: stripHtml(item.contentSnippet || item.description || item.contentEncoded || ''),
           source,
           link: item.link || '',
-          image,
           pubDate: item.pubDate || new Date().toISOString(),
           category,
         };

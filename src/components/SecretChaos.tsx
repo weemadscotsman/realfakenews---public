@@ -219,7 +219,7 @@ export const ChaosEffects = ({ chaosState }: { chaosState: ChaosState }) => {
 
       {/* Help Effect - Everything looks concerned */}
       {chaosState.help && (
-        <div className="fixed bottom-4 left-4 z-50 bg-blue-600 text-white p-4 rounded-xl animate-bounce">
+        <div className="hidden md:block fixed bottom-4 left-4 z-50 bg-blue-600 text-white p-4 rounded-xl animate-bounce">
           <p className="font-bold">You typed HELP. We're concerned.</p>
           <p className="text-sm">National Suicide Prevention: 988</p>
         </div>
@@ -308,14 +308,14 @@ export const ChaosControlPanel = ({
       {/* Toggle button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed top-20 right-4 z-50 bg-purple-600 hover:bg-purple-700 text-white p-3 rounded-full shadow-lg transition-all"
+        className="hidden md:block fixed top-20 right-4 z-50 bg-purple-600 hover:bg-purple-700 text-white p-3 rounded-full shadow-lg transition-all"
       >
         🔮
       </button>
 
       {/* Control panel */}
       {isOpen && (
-        <div className="fixed top-32 right-4 z-50 bg-black/90 border border-purple-500 rounded-xl p-4 w-64">
+        <div className="hidden md:block fixed top-32 right-4 z-50 bg-black/90 border border-purple-500 rounded-xl p-4 w-64">
           <h3 className="text-purple-400 font-bold mb-3">Chaos Control</h3>
           
           <div className="space-y-2 mb-4">

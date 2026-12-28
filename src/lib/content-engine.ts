@@ -1,4 +1,4 @@
-import { generateJSON, generateText } from '@/lib/gemini';
+import { generateJSON, generateText } from '@/lib/ai-client';
 import type { RoastStyle } from './roast-constants';
 import { STYLE_PROMPTS } from './roast-constants';
 import * as Prompts from './ai-prompts';

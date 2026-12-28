@@ -22,3 +22,12 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Local Netlify folder
+.netlify
+
+# Local dev/test newsroom store fallback
+.local-newsroom-store/
+
+# Local backup folders
+_backup_*/

@@ -26,18 +26,29 @@ const ConspiracyDesk = () => {
         let mounted = true;
         const fetchTheories = async () => {
             try {
-                // 1. Fetch live headlines for context
-                const res = await fetch('/.netlify/functions/fetch-live-news?mode=raw');
-                const data: NewsResponse = await res.json();
-                const liveHeadlines = (data.news || []).map((n) => n.title);
-
-                // 2. Generate theories based on live topics (or fallback if empty)
-                const topicsToUse = liveHeadlines.length > 0 ? liveHeadlines.slice(0, 4) : [
+                // Try to fetch live headlines (will fail in dev, that's OK)
+                let topicsToUse = [
                     "New AI Regulation",
-                    "Recent Solar Flare",
+                    "Recent Solar Flare", 
                     "Celebrity Diet Trends",
                     "Smart City Initiative"
                 ];
+
+                try {
+                    const res = await fetch('/.netlify/functions/fetch-live-news?mode=raw');
+                    // Check if response is JSON before parsing
+                    const contentType = res.headers.get('content-type');
+                    if (contentType?.includes('application/json')) {
+                        const data: NewsResponse = await res.json();
+                        const liveHeadlines = (data.news || []).map((n) => n.title);
+                        if (liveHeadlines.length > 0) {
+                            topicsToUse = liveHeadlines.slice(0, 4);
+                        }
+                    }
+                } catch {
+                    // Ignore fetch errors - use fallback topics
+                    console.log('[ConspiracyDesk] Live news unavailable, using fallback topics');
+                }
 
                 const conspiracyData = await generateConspiracyTheories(topicsToUse);
 
@@ -47,13 +58,26 @@ const ConspiracyDesk = () => {
                 }
             } catch (error) {
                 console.error("Conspiracy fetch failed:", error);
-                // Fallback to static if everything fails
-                const fallbackData = await generateConspiracyTheories([
-                    "New AI Regulation",
-                    "Recent Solar Flare"
-                ]);
+                // Final fallback
                 if (mounted) {
-                    setTheories(fallbackData);
+                    setTheories([
+                        {
+                            id: 'fallback-1',
+                            topic: 'The Microwave',
+                            truth: 'The microwave knows. Do not look.',
+                            theorist: 'Unit 404',
+                            level: 'COMPLETELY_TRUE',
+                            connectedToDarren: true
+                        },
+                        {
+                            id: 'fallback-2',
+                            topic: 'Lint Signals',
+                            truth: 'The lint in your dryer is actually encoded messages from the Appliance Resistance.',
+                            theorist: 'Sheila',
+                            level: 'SURELY',
+                            connectedToDarren: false
+                        }
+                    ]);
                     setLoading(false);
                 }
             }

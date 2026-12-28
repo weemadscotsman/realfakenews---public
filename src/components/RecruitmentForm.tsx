@@ -72,6 +72,8 @@ export const RecruitmentForm: React.FC = () => {
                         <div className="space-y-4">
                             <label className="block text-sm font-bold text-zinc-300 uppercase">Codename</label>
                             <input
+                                id="codename"
+                                name="codename"
                                 type="text"
                                 className="w-full bg-black border border-zinc-700 p-3 rounded text-white focus:border-yellow-500 outline-none transition-colors"
                                 placeholder="e.g. Neo, The One, Dave"

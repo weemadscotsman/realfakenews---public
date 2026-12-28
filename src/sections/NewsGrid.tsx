@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Clock, Sparkles, ShieldCheck, Lock, Eye, FileWarning } from 'lucide-react';
+import { useEffect, useState, useCallback } from 'react';
+import { ArrowRight, Clock, Sparkles, ShieldCheck, Lock, Eye, FileWarning, Zap, Users, Timer } from 'lucide-react';
 import { toast } from 'sonner';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { CANONICAL_ARTICLES } from '@/data/canonical-articles';
 import { useRealityLayer } from '@/hooks/useRealityLayer';
-import { getOrFetchDaily } from '@/lib/daily-content-cache';
+import { useParallelStories, type Story } from '@/hooks/useParallelStories';
+import { Button } from '@/components/ui/button';
 
 interface Article {
   headline: string;
@@ -16,7 +17,10 @@ interface Article {
   featured?: boolean;
   originalHeadline?: string;
   slug?: string;
-  verified?: boolean; // New property for AGC verification
+  verified?: boolean;
+  author?: string;
+  modelUsed?: string;
+  absurdityLevel?: number;
 }
 
 const VerifiedBadge = ({ isRealityRevealed }: { isRealityRevealed: boolean }) => (
@@ -32,6 +36,7 @@ const CATEGORY_IMAGES: Record<string, string> = {
   tech: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&q=80',
   entertainment: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&q=80',
   sports: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=600&q=80',
+  business: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=600&q=80',
 };
 
 const fallbackData: Record<string, Article[]> = {
@@ -40,6 +45,7 @@ const fallbackData: Record<string, Article[]> = {
   tech: CANONICAL_ARTICLES.filter((a): a is typeof a & { category: string; tags?: string[] } => !!a && (a.category?.toLowerCase() === 'technology' || a.category?.toLowerCase() === 'tech') || (a?.tags?.includes('TECH') ?? false)),
   entertainment: [],
   sports: [],
+  business: [],
   investigation: CANONICAL_ARTICLES.filter((a): a is typeof a & { category: string; tags?: string[] } => !!a && a.category?.toLowerCase() === 'investigation' || (a?.tags?.includes('INVESTIGATION') ?? false)),
   systemLeak: CANONICAL_ARTICLES.filter((a): a is typeof a & { category: string; tags?: string[] } => !!a && a.category?.toLowerCase() === 'system leak' || (a?.tags?.some((t: string) => t?.includes('AGC') || t?.includes('KERNEL') || t?.includes('LEAK')) ?? false)),
   resistance: CANONICAL_ARTICLES.filter((a): a is typeof a & { category: string; tags?: string[] } => !!a && a.category?.toLowerCase() === 'resistance' || (a?.tags?.includes('RESISTANCE') ?? false)),
@@ -62,11 +68,20 @@ if (fallbackData.sports.length === 0) {
     image: "https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=600&q=80"
   }];
 }
+if (fallbackData.business.length === 0) {
+  fallbackData.business = [{
+    headline: "Startup Disrupts Napkin Industry by Calling It 'Micro-Towel Tech'",
+    excerpt: "Investors threw $50M at a company that sells regular napkins but with blockchain integration.",
+    category: "Business", readTime: 3,
+    image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=600&q=80"
+  }];
+}
 
 const CATEGORIES = [
   { name: 'Politics', key: 'politics' },
   { name: 'Science', key: 'science' },
   { name: 'Tech', key: 'tech' },
+  { name: 'Business', key: 'business' },
   { name: 'System Leak', key: 'systemLeak' },
   { name: 'Investigation', key: 'investigation' },
   { name: 'Resistance', key: 'resistance' },
@@ -93,90 +108,192 @@ interface NewsGridProps {
   limitCategory?: string;
 }
 
+// Convert parallel story to Article format
+const convertToArticle = (story: Story): Article => ({
+  headline: story.headline,
+  excerpt: story.excerpt,
+  category: story.category,
+  readTime: story.readTime,
+  author: story.author,
+  modelUsed: story.model,
+  absurdityLevel: Math.floor(Math.random() * 10) + 1,
+  image: story.image || CATEGORY_IMAGES[story.category.toLowerCase()] || CATEGORY_IMAGES.tech,
+  slug: story.headline.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50),
+});
+
 const NewsGrid = ({ limitCategory }: NewsGridProps) => {
   const [newsData, setNewsData] = useState<Record<string, Article[]>>(fallbackData);
+  const [generationStats, setGenerationStats] = useState<{
+    totalTime: number;
+    modelCount: number;
+    successRate: number;
+  } | null>(null);
+  
   const isRealityRevealed = useRealityLayer();
+  const { 
+    stories,
+    generateStories,
+    isLoading,
+    error,
+    meta
+  } = useParallelStories();
 
   const displayedCategories = limitCategory
     ? CATEGORIES.filter(c => c.key === limitCategory)
     : CATEGORIES;
 
-  // DEBUG: Log what data we have
+  // Generate stories for all categories on mount
   useEffect(() => {
-    console.log('NewsGrid mounted/updated');
-    console.log('Categories:', displayedCategories.map(c => c.key));
-    console.log('Investigation articles in fallback:', fallbackData.investigation?.length);
-    console.log('System Leak articles in fallback:', fallbackData.systemLeak?.length);
-    console.log('Resistance articles in fallback:', fallbackData.resistance?.length);
-  }, [displayedCategories]);
-
-  useEffect(() => {
-    const fetchAllNews = async () => {
-      // Use daily cache for each category - AI generates once per day
-      const fetchPromises = displayedCategories.map(async (cat) => {
-        const cacheKey = `news_${cat.key}`;
+    const generateAllCategories = async () => {
+      // Generate for each category sequentially (server handles parallel AI calls)
+      for (const cat of displayedCategories) {
+        console.log(`🚀 Deploying Story Squad for ${cat.name}...`);
         
-        return getOrFetchDaily(
-          cacheKey,
-          async () => {
-            // AI FETCH: Call the Netlify function to generate fresh satire
-            const response = await fetch(`/.netlify/functions/fetch-live-news?category=${cat.key}`);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            
-            const data = await response.json();
-            if (!data.news || data.news.length === 0) {
-              throw new Error('AI returned empty news');
-            }
-            
-            // Merge canonical + AI-generated
-            const categoryMap: Record<string, string[]> = {
-              'politics': ['politics'],
-              'science': ['science'],
-              'tech': ['technology', 'tech'],
-              'entertainment': ['entertainment'],
-              'sports': ['sports'],
-              'investigation': ['investigation'],
-              'systemLeak': ['system leak'],
-              'resistance': ['resistance'],
-            };
-            const validCategories = categoryMap[cat.key] || [cat.key];
-            const canonicalForCat = CANONICAL_ARTICLES.filter(a =>
-              validCategories.includes(a.category.toLowerCase())
-            );
-            
-            return [...canonicalForCat, ...data.news];
-          },
-          () => {
-            // FALLBACK: Only used if AI completely fails
-            console.warn(`[NewsGrid] Using fallback for ${cat.key}`);
-            return fallbackData[cat.key] || [];
-          }
-        );
-      });
-
-      try {
-        const results = await Promise.all(fetchPromises);
-        const updatedData: Record<string, Article[]> = { ...fallbackData };
-        
-        displayedCategories.forEach((cat, index) => {
-          if (results[index] && results[index].length > 0) {
-            updatedData[cat.key] = results[index];
-          }
-        });
-        
-        setNewsData(updatedData);
-      } catch (err) {
-        console.error("News aggregation failed:", err);
-        // Keep fallback data on complete failure
+        try {
+          await generateStories({
+            category: cat.name,
+            count: 2
+          });
+        } catch (err) {
+          console.error(`Failed to generate for ${cat.name}:`, err);
+        }
       }
     };
 
-    fetchAllNews();
-  }, [displayedCategories]);
+    generateAllCategories();
+  }, []);
+
+  // Update newsData when stories change
+  useEffect(() => {
+    if (stories.length > 0 && meta) {
+      const category = meta.category.toLowerCase();
+      const categoryKey = Object.keys(fallbackData).find(
+        key => key.toLowerCase() === category || 
+        CATEGORIES.find(c => c.key === key)?.name.toLowerCase() === category
+      );
+      
+      if (categoryKey) {
+        const articles = stories.map(convertToArticle);
+        const canonicalForCat = fallbackData[categoryKey] || [];
+        
+        setNewsData(prev => ({
+          ...prev,
+          [categoryKey]: [...articles, ...canonicalForCat].slice(0, 6)
+        }));
+        
+        setGenerationStats({
+          totalTime: meta.totalTime,
+          modelCount: 1,
+          successRate: meta.source === 'ai' ? 100 : 0,
+        });
+
+        toast.success(`Story Squad deployed for ${meta.category}!`, {
+          description: `Generated ${stories.length} stories in ${meta.totalTime}ms`,
+          icon: '🚀',
+        });
+      }
+    }
+  }, [stories, meta]);
+
+  // Manual refresh function
+  const handleRefresh = useCallback(async () => {
+    setNewsData(fallbackData);
+    setGenerationStats(null);
+    
+    toast.promise(
+      (async () => {
+        for (const cat of displayedCategories) {
+          await generateStories({
+            category: cat.name,
+            count: 2
+          });
+          // Small delay between categories
+          await new Promise(r => setTimeout(r, 100));
+        }
+      })(),
+      {
+        loading: 'Deploying Story Squad for fresh stories...',
+        success: 'Fresh stories loaded!',
+        error: 'Failed to generate stories',
+      }
+    );
+  }, [displayedCategories, generateStories]);
 
   return (
     <section className={`py-16 sm:py-24 transition-colors duration-500 ${isRealityRevealed ? 'bg-black' : 'bg-white'}`} id={limitCategory || "news-grid"}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Story Squad Status Bar */}
+        <AnimatePresence>
+          {(isLoading || generationStats) && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className={`mb-8 p-4 rounded-lg border ${isRealityRevealed 
+                ? 'bg-green-900/20 border-green-800 text-green-400' 
+                : 'bg-red-50 border-red-200 text-red-700'}`}
+            >
+              <div className="flex flex-wrap items-center gap-4">
+                {isLoading && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <Zap className="w-4 h-4 animate-pulse" />
+                      <span className="text-sm font-bold">Story Squad Active</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Users className="w-4 h-4" />
+                      <span className="text-sm">9 AI personas × 40 models in parallel</span>
+                    </div>
+                    <div className="text-sm animate-pulse">
+                      ⚡ Generating satirical masterpieces...
+                    </div>
+                  </>
+                )}
+                
+                {generationStats && !isLoading && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <Zap className="w-4 h-4 text-green-500" />
+                      <span className="text-sm font-bold">Story Squad Complete</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Timer className="w-4 h-4" />
+                      <span className="text-sm">Generated in {generationStats.totalTime.toFixed(0)}ms</span>
+                    </div>
+                    <div className="text-sm">
+                      {generationStats.modelCount} personas • {generationStats.successRate.toFixed(0)}% success rate
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRefresh}
+                      className={`ml-auto ${isRealityRevealed 
+                        ? 'border-green-700 text-green-400 hover:bg-green-900/30' 
+                        : 'border-red-300 text-red-700 hover:bg-red-100'}`}
+                    >
+                      <Zap className="w-3 h-3 mr-1" />
+                      Refresh All
+                    </Button>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Error Display */}
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-800"
+          >
+            <p className="text-sm font-medium">⚠️ Story Squad encountered turbulence</p>
+            <p className="text-xs mt-1">{error}</p>
+            <p className="text-xs mt-1">Using fallback stories instead.</p>
+          </motion.div>
+        )}
+
         {displayedCategories.map((category) => (
           <div key={category.key} className="mb-20 last:mb-0" id={category.key}>
             <div className={`flex items-end justify-between mb-8 border-b-2 pb-2 ${isRealityRevealed ? 'border-green-900' : 'border-black'}`}>
@@ -207,7 +324,7 @@ const NewsGrid = ({ limitCategory }: NewsGridProps) => {
               )}
               {newsData[category.key]?.map((article, index) => (
                 <motion.div
-                  key={index}
+                  key={`${article.slug || index}-${article.headline.slice(0, 20)}`}
                   variants={item}
                   className={`group rounded-lg shadow-sm hover:shadow-md transition-all overflow-hidden border flex flex-col relative preserve-3d perspective-1000 ${article.featured ? 'md:col-span-2 lg:col-span-1 lg:row-span-2' : ''
                     } ${isRealityRevealed ? 'bg-black border-green-900 shadow-[0_0_10px_rgba(34,197,94,0.1)]' : 'bg-white border-gray-100'}`}
@@ -227,7 +344,7 @@ const NewsGrid = ({ limitCategory }: NewsGridProps) => {
                       }
                     }}
                   >
-                    {/* Truth Layer Overlay (Absolute Positioned, triggers on reveal) */}
+                    {/* Truth Layer Overlay */}
                     {isRealityRevealed && (
                       <div className="absolute inset-0 z-50 bg-black/95 p-6 flex flex-col text-green-500 font-mono text-xs overflow-hidden">
                         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10 mix-blend-overlay" />
@@ -240,6 +357,8 @@ const NewsGrid = ({ limitCategory }: NewsGridProps) => {
 > SENTIMENT: MANIPULATIVE
 > TRUTH_VALUE: 0.0${Math.floor(Math.random() * 9)}%
 > TARGET_DEMOGRAPHIC: ${['GULLIBLE_YOUTHS', 'BOOMER_FACEBOOK_GROUPS', 'DISILLUSIONED_MILLENNIALS'][Math.floor(Math.random() * 3)]}
+> AI_MODEL: ${article.modelUsed || 'UNKNOWN'}
+> ABSURDITY_LEVEL: ${article.absurdityLevel || 'N/A'}
 
 > DECODED_MESSAGE:
 "${article.excerpt.substring(0, 50).toUpperCase()}..."
@@ -260,23 +379,36 @@ const NewsGrid = ({ limitCategory }: NewsGridProps) => {
                           src={article.image || CATEGORY_IMAGES[category.key]}
                           alt={article.headline}
                           className={`w-full h-full object-cover transition-transform duration-500 ${isRealityRevealed ? 'opacity-20 grayscale' : 'group-hover:scale-105'}`}
+                          loading="lazy"
                         />
                         <div className={`absolute top-2 right-2 text-white text-xs font-bold px-2 py-1 rounded ${isRealityRevealed ? 'bg-black border border-red-500 text-red-500' : 'bg-red-600'}`}>
                           {isRealityRevealed ? 'DISTRACTION' : 'BREAKING'}
                         </div>
+                        
+                        {/* AI Model Badge */}
+                        {article.modelUsed && !isRealityRevealed && (
+                          <div className="absolute bottom-2 left-2 bg-black/70 text-white text-[8px] px-2 py-1 rounded backdrop-blur-sm">
+                            🤖 {article.modelUsed}
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className={`h-4 w-full ${isRealityRevealed ? 'bg-green-900' : 'bg-red-600'}`} />
                     )}
 
-                    {/* AGC Verification Badge (Randomly applied for now, or if featured) */}
+                    {/* AGC Verification Badge */}
                     {(article.featured || index % 5 === 0) && <VerifiedBadge isRealityRevealed={isRealityRevealed} />}
 
                     <div className="p-6 flex-1 flex flex-col relative z-10">
-                      <div className="flex items-center gap-2 mb-3">
+                      <div className="flex items-center gap-2 mb-3 flex-wrap">
                         <span className={`text-[10px] font-black uppercase tracking-widest ${isRealityRevealed ? 'text-green-600' : 'text-red-600'}`}>
                           {article.category}
                         </span>
+                        {article.author && !isRealityRevealed && (
+                          <span className="text-[10px] text-gray-400">
+                            by {article.author}
+                          </span>
+                        )}
                         <div className="flex items-center gap-1 text-gray-400 text-[10px]">
                           {isRealityRevealed ? <FileWarning size={10} /> : <Clock size={10} />}
                           {isRealityRevealed ? 'PACIFICATION_TIME: ' : ''}{article.readTime}m {isRealityRevealed ? '' : 'read'}

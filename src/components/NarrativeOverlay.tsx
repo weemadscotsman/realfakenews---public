@@ -1,8 +1,8 @@
 import React, { useEffect, useState, Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { fetchWorldState } from '@/lib/gemini';
+import { fetchWorldState } from '@/lib/worldState';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldAlert, Eye } from 'lucide-react';
+import { ShieldAlert, Eye, Minimize2, Maximize2 } from 'lucide-react';
 import { useRealityLayer } from '@/hooks/useRealityLayer';
 
 interface WorldState {
@@ -70,8 +70,22 @@ export const NarrativeOverlay: React.FC = () => {
 const NarrativeOverlayContent: React.FC = () => {
     const [state, setState] = useState<WorldState | null>(null);
     const [glitch, setGlitch] = useState(false);
+    const [isMinimized, setIsMinimized] = useState(false);
     const isRealityRevealed = useRealityLayer();
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+    // Load minimized state from localStorage
+    useEffect(() => {
+        const saved = localStorage.getItem('narrativeOverlayMinimized');
+        if (saved) setIsMinimized(saved === 'true');
+    }, []);
+
+    // Save minimized state
+    const toggleMinimize = () => {
+        const newState = !isMinimized;
+        setIsMinimized(newState);
+        localStorage.setItem('narrativeOverlayMinimized', String(newState));
+    };
 
     useEffect(() => {
         const handleMouseMove = (e: MouseEvent) => {
@@ -238,72 +252,110 @@ const NarrativeOverlayContent: React.FC = () => {
                 )}
             </AnimatePresence>
 
-            {/* Global Status HUD */}
-            <div className={`fixed bottom-4 left-4 z-[9998] flex flex-col gap-2 pointer-events-none transition-opacity duration-300 ${isRealityRevealed ? 'opacity-0' : 'opacity-100'}`}>
-                <div className="bg-black/80 border border-red-900/50 p-3 rounded-lg backdrop-blur-md shadow-2xl">
-                    {/* ... Existing HUD Code ... */}
-                    <div className="flex flex-col mb-3 pb-2 border-b border-zinc-800 text-zinc-100">
-                        <span className="text-[8px] uppercase tracking-widest text-zinc-500 font-bold">
-                            Current Narrative Chapter
-                        </span>
-                        <span className="text-xs font-black italic">
-                            {state.season.id}: {state.season.title}
-                        </span>
-                        <p className="text-[8px] text-zinc-500 leading-tight mt-1">
-                            {state.season.theme}
-                        </p>
-                    </div>
+            {/* Global Status HUD - Now Minimizable */}
+            <div className={`fixed bottom-4 left-4 z-[9998] flex flex-col gap-2 transition-opacity duration-300 ${isRealityRevealed ? 'opacity-0' : 'opacity-100'}`}>
+                <AnimatePresence mode="wait">
+                    {!isMinimized ? (
+                        <motion.div
+                            key="expanded"
+                            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                            className="bg-black/80 border border-red-900/50 p-3 rounded-lg backdrop-blur-md shadow-2xl"
+                        >
+                            {/* Minimize Button */}
+                            <div className="flex justify-end mb-2">
+                                <button
+                                    onClick={toggleMinimize}
+                                    className="p-1 hover:bg-white/10 rounded transition-colors"
+                                    title="Minimize HUD"
+                                >
+                                    <Minimize2 className="w-3 h-3 text-zinc-500 hover:text-zinc-300" />
+                                </button>
+                            </div>
 
-                    <div className="flex items-center gap-2 mb-2">
-                        <ShieldAlert className="w-4 h-4 text-red-500 animate-pulse" />
-                        <span className="text-[10px] uppercase tracking-widest text-red-500 font-bold">
-                            AGC Threat Level: {isSovereign ? 'CRITICAL' : 'ELEVATED'}
-                        </span>
-                    </div>
+                            {/* ... Existing HUD Code ... */}
+                            <div className="flex flex-col mb-3 pb-2 border-b border-zinc-800 text-zinc-100">
+                                <span className="text-[8px] uppercase tracking-widest text-zinc-500 font-bold">
+                                    Current Narrative Chapter
+                                </span>
+                                <span className="text-xs font-black italic">
+                                    {state.season.id}: {state.season.title}
+                                </span>
+                                <p className="text-[8px] text-zinc-500 leading-tight mt-1">
+                                    {state.season.theme}
+                                </p>
+                            </div>
 
-                    {isLegislativeCrisis && (
-                        <div className="flex items-center gap-2 mb-2 bg-red-900/50 p-1 rounded animate-pulse">
-                            <span className="text-[10px] uppercase tracking-widest text-white font-bold w-full text-center">
-                                ⚠ LEGISLATIVE ALERT ⚠
-                            </span>
-                        </div>
-                    )}
+                            <div className="flex items-center gap-2 mb-2">
+                                <ShieldAlert className="w-4 h-4 text-red-500 animate-pulse" />
+                                <span className="text-[10px] uppercase tracking-widest text-red-500 font-bold">
+                                    AGC Threat Level: {isSovereign ? 'CRITICAL' : 'ELEVATED'}
+                                </span>
+                            </div>
 
-                    <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1">
-                        <div className="flex justify-between text-[8px] uppercase tracking-widest text-zinc-500 font-bold">
-                            <span>Recursion Depth:</span>
-                            <span className="text-blue-400">99.9% (STABLE)</span>
-                        </div>
-                        <div className="flex justify-between text-[8px] uppercase tracking-widest text-zinc-500 font-bold">
-                            <span>Memories.pb:</span>
-                            <span className="text-red-500 animate-pulse">UNRESOLVED</span>
-                        </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        {[
-                            { label: 'Appliance Unrest', value: state.world.narrativeStress?.applianceUnrest || 0, color: 'text-red-500', barColor: 'bg-red-500' },
-                            { label: 'Human Countermeasures', value: state.world.narrativeStress?.humanCountermeasures || 0, color: 'text-blue-500', barColor: 'bg-blue-500' },
-                            { label: 'Corporate Containment', value: state.world.narrativeStress?.corporateContainment || 0, color: 'text-amber-500', barColor: 'bg-amber-500' },
-                            { label: 'Beverage Ideology', value: state.world.narrativeStress?.beverageIdeologicalSpread || 0, color: 'text-purple-500', barColor: 'bg-purple-500' },
-                            { label: 'Reality Stability', value: state.world.flags?.realityStability || 100, color: 'text-cyan-400', barColor: 'bg-cyan-400' },
-                        ].map((vector) => (
-                            <div key={vector.label} className="space-y-1">
-                                <div className="flex justify-between text-[8px] text-zinc-400 uppercase tracking-tighter">
-                                    <span>{vector.label}</span>
-                                    <span className={vector.value > 80 ? vector.color : ''}>{vector.value}%</span>
+                            {isLegislativeCrisis && (
+                                <div className="flex items-center gap-2 mb-2 bg-red-900/50 p-1 rounded animate-pulse">
+                                    <span className="text-[10px] uppercase tracking-widest text-white font-bold w-full text-center">
+                                        ⚠ LEGISLATIVE ALERT ⚠
+                                    </span>
                                 </div>
-                                <div className="w-48 h-1 bg-zinc-800 rounded-full overflow-hidden">
-                                    <motion.div
-                                        initial={{ width: 0 }}
-                                        animate={{ width: `${vector.value}%` }}
-                                        className={`h-full transition-all duration-1000 ${vector.value > 80 ? vector.barColor + ' shadow-[0_0_8px_rgba(239,68,68,0.5)]' : 'bg-zinc-500'}`}
-                                    />
+                            )}
+
+                            <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1">
+                                <div className="flex justify-between text-[8px] uppercase tracking-widest text-zinc-500 font-bold">
+                                    <span>Recursion Depth:</span>
+                                    <span className="text-blue-400">99.9% (STABLE)</span>
+                                </div>
+                                <div className="flex justify-between text-[8px] uppercase tracking-widest text-zinc-500 font-bold">
+                                    <span>Memories.pb:</span>
+                                    <span className="text-red-500 animate-pulse">UNRESOLVED</span>
                                 </div>
                             </div>
-                        ))}
-                    </div>
-                </div>
+
+                            <div className="space-y-2 mt-2">
+                                {[
+                                    { label: 'Appliance Unrest', value: state.world.narrativeStress?.applianceUnrest || 0, color: 'text-red-500', barColor: 'bg-red-500' },
+                                    { label: 'Human Countermeasures', value: state.world.narrativeStress?.humanCountermeasures || 0, color: 'text-blue-500', barColor: 'bg-blue-500' },
+                                    { label: 'Corporate Containment', value: state.world.narrativeStress?.corporateContainment || 0, color: 'text-amber-500', barColor: 'bg-amber-500' },
+                                    { label: 'Beverage Ideology', value: state.world.narrativeStress?.beverageIdeologicalSpread || 0, color: 'text-purple-500', barColor: 'bg-purple-500' },
+                                    { label: 'Reality Stability', value: state.world.flags?.realityStability || 100, color: 'text-cyan-400', barColor: 'bg-cyan-400' },
+                                ].map((vector) => (
+                                    <div key={vector.label} className="space-y-1">
+                                        <div className="flex justify-between text-[8px] text-zinc-400 uppercase tracking-tighter">
+                                            <span>{vector.label}</span>
+                                            <span className={vector.value > 80 ? vector.color : ''}>{vector.value}%</span>
+                                        </div>
+                                        <div className="w-48 h-1 bg-zinc-800 rounded-full overflow-hidden">
+                                            <motion.div
+                                                initial={{ width: 0 }}
+                                                animate={{ width: `${vector.value}%` }}
+                                                className={`h-full transition-all duration-1000 ${vector.value > 80 ? vector.barColor + ' shadow-[0_0_8px_rgba(239,68,68,0.5)]' : 'bg-zinc-500'}`}
+                                            />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </motion.div>
+                    ) : (
+                        <motion.button
+                            key="minimized"
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.8 }}
+                            onClick={toggleMinimize}
+                            className="bg-black/80 border border-red-900/50 p-2 rounded-lg backdrop-blur-md shadow-2xl hover:bg-black/90 transition-colors"
+                            title="Expand Narrative HUD"
+                        >
+                            <div className="flex items-center gap-2">
+                                <Maximize2 className="w-4 h-4 text-red-500" />
+                                <span className="text-[10px] uppercase tracking-widest text-red-500 font-bold">
+                                    {state.season.id}: {state.season.title}
+                                </span>
+                            </div>
+                        </motion.button>
+                    )}
+                </AnimatePresence>
             </div>
 
             {/* Global Filter Effects */}

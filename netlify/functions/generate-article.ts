@@ -1,4 +1,4 @@
-import { headers, formatResponse, formatError, getAIClient } from './lib/shared';
+import { headers, formatResponse, formatError, generateDirect } from './lib/shared';
 import { getSeasonalContext, getStressLevel } from './lib/lore-manager';
 import { PERSONAS, WORLD_STATE } from './lib/config';
 import { GenerateArticleSchema, validateQuery } from './lib/validation';
@@ -14,10 +14,10 @@ if (process.env.SENTRY_DSN) {
     });
 }
 
-// Concurrency limiter for AI calls - prevents overwhelming the API
-const limit = pLimit(3); // Max 3 concurrent AI generations
+// Concurrency limiter for AI calls
+const limit = pLimit(3);
 
-// Cache with TTL and LRU eviction
+// Cache with TTL
 interface ArticleData {
     headline: string;
     content: string;
@@ -46,7 +46,7 @@ interface RateLimitEntry {
 
 const rateLimits = new Map<string, RateLimitEntry>();
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
-const MAX_REQUESTS_PER_WINDOW = 10; // Stricter limit for article generation
+const MAX_REQUESTS_PER_WINDOW = 10;
 
 function checkRateLimit(clientIp: string): { allowed: boolean; retryAfter?: number } {
     const now = Date.now();
@@ -148,14 +148,16 @@ export const handler = async (event: {
             return formatResponse(200, data);
         }
 
+        // Check for DeepSeek API key
+        const apiKey = (process.env.DEEPSEEK_API_KEY || process.env.VITE_DEEPSEEK_API_KEY);
+        if (!apiKey || apiKey === 'placeholder-key' || !apiKey.startsWith('sk-')) {
+            console.log('[GenerateArticle] No valid DEEPSEEK_API_KEY, using fallback');
+            const fallbackData = generateFallbackArticle(headline);
+            return formatResponse(200, fallbackData);
+        }
+
         // Create the generation promise with concurrency limit
         const generationPromise = limit(async () => {
-            const aiClient = getAIClient();
-
-            if (!aiClient) {
-                return generateFallbackArticle(headline);
-            }
-
             const season = getSeasonalContext();
             const stress = await getStressLevel();
             const author = PERSONAS[Math.floor(Math.random() * PERSONAS.length)];
@@ -204,11 +206,6 @@ Write a full satirical article for this headline: "${headline}"
 Tone Instructions:
 - Write IN CHARACTER as ${author.name}. Matches their [Voice] and [Style] exactly.
 - If the author is [Cynical], mock the situation. If [Tragic], lament it. If [Hyper-Enthusiastic], ignore the horror.
-- If the author is [Unit 0x1FF24], write as a SYSTEM LOG or OBSERVER. Refer to humans as "users" or "entities".
-    - You MAY reference "File 0x1A" (a kernel dump) as a source of truth.
-    - Format strictly: "TIMESTAMP: [Value] // OBSERVATION: [Text]" where appropriate.
-    - CRITICAL: Your observations must be ABSURDLY LITERAL. 
-      Example: "Subject 'Darren' is attempting to negotiate a peace treaty with a bagel. Bagel remains non-compliant."
 - You MUST acknowledge the Global Context (e.g. the smell of spoiled milk, the flickering lights) if present.
 - Refer to the INTER-APPLIANCE CONFLICT: The Fridge (Frost Legion) vs The Toaster (Pyro-Alliance).
 - Mention "Darren's" emotional state if relevant (he is the protagonist/victim).
@@ -225,20 +222,20 @@ Structure:
 Return ONLY valid JSON:
 { "headline": "...", "content": "Full article as HTML string with <p>, <blockquote>, <strong>, <em> tags", "category": "...", "author": "${author.name}", "readTime": number }`;
 
-            console.log('[GenerateArticle] Deploying The Storyteller specialist...');
-            const result = await aiClient.generateContent({
-                contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: {
-                    temperature: 0.9,
-                    responseMimeType: 'application/json',
-                },
-            }, 'article');
+            console.log('[GenerateArticle] Deploying DeepSeek Reasoner...');
+            
+            const resultText = await generateDirect(prompt, {
+                systemPrompt: 'You are a satirical news writer. Write as the assigned persona. Return valid JSON only.',
+                model: 'deepseek-reasoner', // Use reasoner for deep narrative
+                temperature: 0.9,
+                jsonMode: true,
+            });
 
-            const articleData = JSON.parse(result.response.text());
+            const articleData = JSON.parse(resultText);
             return {
                 ...articleData,
                 date: new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
-                source: 'gemini'
+                source: 'deepseek-reasoner'
             };
         });
 
@@ -256,10 +253,13 @@ Return ONLY valid JSON:
 
     } catch (error) {
         console.error('Article Generation Error:', error);
-        Sentry.captureException(error, {
+        Sentry.captureException?.(error, {
             tags: { operation: 'generate-article', headline },
         });
-        return formatError(500, 'Failed to generate article', error);
+        
+        // Return fallback on error
+        const fallbackData = generateFallbackArticle(headline);
+        return formatResponse(200, fallbackData);
     }
 };
 

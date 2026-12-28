@@ -16,6 +16,7 @@ const Navigation = () => {
     { label: 'Politics', href: '/politics', isRoute: true },
     { label: 'Science', href: '/science', isRoute: true },
     { label: 'Tech', href: '/tech', isRoute: true },
+    { label: 'Nonna 👵', href: '/nonna', isRoute: true },
     { label: 'Apocalypse', href: '/apocalypse', isRoute: true },
     { label: 'Entertainment', href: '/entertainment', isRoute: true },
     { label: 'Sports', href: '/sports', isRoute: true },

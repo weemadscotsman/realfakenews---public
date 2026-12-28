@@ -4,7 +4,17 @@
   functions = "netlify/functions"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
+
+# Scheduled Functions - PAUSED UNTIL PRODUCTION PERSISTENCE CHECKS PASS
+# Re-enable after verifying live Blobs persistence, cold start, duplicate slot prevention,
+# and fail-closed safety blocking on https://realfakenewz.netlify.app/
+# [functions]
+#   [functions.newsroom-morning]
+#   schedule = "0 6 * * *"
+#
+#   [functions.newsroom-evening]
+#   schedule = "0 18 * * *"
 
 # SPA redirect — all routes go to index.html
 [[redirects]]
@@ -17,5 +27,5 @@
   for = "/.netlify/functions/*"
   [headers.values]
     Access-Control-Allow-Origin = "*"
-    Access-Control-Allow-Headers = "Content-Type"
+    Access-Control-Allow-Headers = "Content-Type, Authorization, x-newsroom-secret"
     Access-Control-Allow-Methods = "GET, POST, OPTIONS"

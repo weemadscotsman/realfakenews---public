@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, ArrowRight, ShieldCheck, ZapOff, Ghost } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { voteOnQuest } from '@/lib/gemini';
+// Mock vote function - replaces Netlify function call
+const voteOnQuest = async (_userId: string, _arcId: string, _branchId: string) => {
+  // Simulate network delay
+  await new Promise(r => setTimeout(r, 500));
+  return { success: true, message: 'Vote recorded (local mode)' };
+};
 import { useAuth } from '@/context/AuthContext';
 import { useGameEconomy } from '@/hooks/useGameEconomy';
 import { toast } from 'sonner';

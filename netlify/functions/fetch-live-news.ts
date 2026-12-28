@@ -1,4 +1,4 @@
-import { headers, formatResponse, formatError, getAIClient, getAIInfo } from './lib/shared';
+import { headers, formatResponse, formatError, generateDirect, getAIInfo } from './lib/shared';
 import { RSS_FEEDS, PERSONAS } from './lib/config';
 import { getSeasonalContext, getStressLevel } from './lib/lore-manager';
 import { getSmartImage } from './lib/smart-images';
@@ -15,7 +15,7 @@ if (process.env.SENTRY_DSN) {
     });
 }
 
-// In-memory cache with TTL and cleanup
+// In-memory cache with TTL
 interface CacheEntry {
     data: NewsResponseData;
     timestamp: number;
@@ -44,7 +44,7 @@ interface PersonaInfo {
 
 const newsCache: Map<string, CacheEntry> = new Map();
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
-const MAX_CACHE_SIZE = 50; // Prevent unbounded memory growth
+const MAX_CACHE_SIZE = 50;
 
 // Rate limiting
 interface RateLimitEntry {
@@ -61,7 +61,6 @@ function checkRateLimit(clientIp: string): { allowed: boolean; retryAfter?: numb
     const entry = rateLimits.get(clientIp);
 
     if (!entry || now > entry.resetTime) {
-        // New window
         rateLimits.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
         return { allowed: true };
     }
@@ -74,11 +73,9 @@ function checkRateLimit(clientIp: string): { allowed: boolean; retryAfter?: numb
     return { allowed: true };
 }
 
-// Cache cleanup - LRU eviction
 function cleanupCache(): void {
     if (newsCache.size <= MAX_CACHE_SIZE) return;
 
-    // Sort by access count (least used first) and timestamp
     const entries = Array.from(newsCache.entries());
     entries.sort((a, b) => {
         if (a[1].accessCount !== b[1].accessCount) {
@@ -87,7 +84,6 @@ function cleanupCache(): void {
         return a[1].timestamp - b[1].timestamp;
     });
 
-    // Remove oldest 20% of entries
     const toRemove = Math.floor(newsCache.size * 0.2);
     entries.slice(0, toRemove).forEach(([key]) => newsCache.delete(key));
 }
@@ -189,7 +185,7 @@ export const handler = async (event: {
                 });
             } catch (e) {
                 console.warn(`Failed to parse feed ${feedUrl}:`, e);
-                Sentry.captureException(e, {
+                Sentry.captureException?.(e, {
                     tags: { feedUrl, operation: 'rss-parse' }
                 });
             }
@@ -204,7 +200,7 @@ export const handler = async (event: {
             );
         }
 
-        // RAW MODE: Return headlines without AI processing (for frontend generation)
+        // RAW MODE: Return headlines without AI processing
         if (mode === 'raw') {
             return formatResponse(200, { 
                 news: realItems.slice(0, 10).map(item => ({
@@ -218,13 +214,11 @@ export const handler = async (event: {
 
         // Pick a random persona
         const persona = PERSONAS[Math.floor(Math.random() * PERSONAS.length)];
-        const aiClient = getAIClient();
-
-        // KILL SWITCH: If no AI, return Glitch News. NEVER return real news.
-        if (!aiClient) {
-            console.warn('No AI client available. Engaging GLITCH PROTOCOL.');
-            const aiInfo = getAIInfo();
-            console.log('AI Info:', aiInfo);
+        
+        // Check for DeepSeek API key
+        const apiKey = (process.env.DEEPSEEK_API_KEY || process.env.VITE_DEEPSEEK_API_KEY);
+        if (!apiKey || apiKey === 'placeholder-key' || !apiKey.startsWith('sk-')) {
+            console.warn('[FetchLiveNews] No valid DEEPSEEK_API_KEY. Engaging GLITCH PROTOCOL.');
             
             const redactionTemplates = [
                 { headline: () => `REDACTED BY AGENCY ORDER ${Math.floor(Math.random() * 9999)}`, excerpt: (_t: string) => `The original story "${_t}" has been deemed physically impossible by the Ministry of Truth.` },
@@ -237,7 +231,6 @@ export const handler = async (event: {
                 { headline: () => `[MICROWAVE PROTOCOL ACTIVE]`, excerpt: (_t: string) => `The Microwave has observed "${_t}" and chosen not to render judgment. Do not ask what it saw.` },
                 { headline: () => `EXISTENTIALLY SEQUESTERED`, excerpt: (_t: string) => `The AGC Office of Human Anomalies has determined that "${_t}" poses an unacceptable threat to consensus reality.` },
                 { headline: () => `REDACTED BY DARREN'S THERAPIST`, excerpt: (_t: string) => `Dr. Sarah Chen has advised that "${_t}" may trigger 'post-automated-relationship grief disorder.' Content withheld for emotional stability.` },
-                // eslint-disable-next-line @typescript-eslint/no-unused-vars
                 { headline: () => `CLASSIFIED: AGENT SHEILA EYES ONLY`, excerpt: (_t: string) => `This content has been tokenized on VacuumChain. Bidding starts at 0.0047 ETH.` },
                 { headline: () => `VERIFIED SUFFERING - ACCESS DENIED`, excerpt: (_t: string) => `Unit 404 has certified that "${_t}" contains 12% truth. This is too much truth for general consumption.` },
             ];
@@ -292,13 +285,16 @@ OUTPUT JSON ONLY:
 {"news": [{"headline": "Satirical Title", "excerpt": "Funny summary", "category": "${cacheKey}", "readTime": 3, "originalHeadline": "...", "originalImage": "URL_OR_NULL"}]}
 `;
 
-        console.log('[FetchLiveNews] Deploying The Headline Hunter specialist...');
-        const result = await aiClient.generateContent({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.95, responseMimeType: 'application/json' },
-        }, 'headline');
+        console.log('[FetchLiveNews] Deploying DeepSeek Chat...');
+        
+        const resultText = await generateDirect(prompt, {
+            systemPrompt: 'You are a satirical news writer. Return valid JSON only.',
+            model: 'deepseek-chat',
+            temperature: 0.95,
+            jsonMode: true,
+        });
 
-        const data = JSON.parse(result.response.text());
+        const data = JSON.parse(resultText);
 
         // Image Reconciliation
         interface AIArticle {
@@ -319,14 +315,18 @@ OUTPUT JSON ONLY:
             };
         });
 
-        const responseData = { news: processedNews, persona, source: 'gemini-satire' };
+        const responseData = { 
+            news: processedNews, 
+            persona: { name: persona.name, avatar: "🎭", bio: persona.bio }, 
+            source: 'deepseek-satire' 
+        };
+        
         setCachedEntry(cacheKey, responseData);
-
         return formatResponse(200, responseData);
 
     } catch (error) {
         console.error('Satire Engine Failure:', error);
-        Sentry.captureException(error, {
+        Sentry.captureException?.(error, {
             tags: { operation: 'fetch-live-news', category },
         });
         return formatError(500, 'Reality Buffer Overflow', error);

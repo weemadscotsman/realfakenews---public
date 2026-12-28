@@ -1,24 +1,49 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Lock, Mic } from 'lucide-react';
+import { Lock, Mic, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const DarrenHiddenLog: React.FC = () => {
     const [unlocked, setUnlocked] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     // Generate random durations once to avoid impure render behavior
     const [durations] = useState(() => Array.from({ length: 10 }, () => 0.5 + Math.random()));
 
     useEffect(() => {
-        // Simulate a "brute force" unlock sequence
-        const timer = setTimeout(() => setUnlocked(true), 3000);
-        return () => clearTimeout(timer);
+        try {
+            // Simulate a "brute force" unlock sequence
+            const timer = setTimeout(() => setUnlocked(true), 3000);
+            return () => clearTimeout(timer);
+        } catch (err) {
+            setError('Signal decryption failed. The fridge is interfering.');
+        }
     }, []);
+
+    if (error) {
+        return (
+            <div className="min-h-screen bg-black text-red-500 font-mono p-8 flex items-center justify-center">
+                <div className="text-center">
+                    <AlertTriangle size={64} className="mx-auto mb-4" />
+                    <h2 className="text-2xl font-bold uppercase">Signal Lost</h2>
+                    <p className="text-red-400 mt-2">{error}</p>
+                    <Link to="/" className="text-red-600 hover:text-red-400 mt-4 inline-block underline">
+                        Return to Safety
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-black text-green-500 font-mono p-8 flex items-center justify-center relative overflow-hidden">
             {/* Background Glitch */}
-            <div className="absolute inset-0 bg-[url('https://media.giphy.com/media/oEI9uBYSzLpBK/giphy.gif')] opacity-5 pointer-events-none mix-blend-screen" />
+            <div 
+                className="absolute inset-0 opacity-5 pointer-events-none mix-blend-screen"
+                style={{
+                    backgroundImage: `url('data:image/svg+xml,%3Csvg width="100" height="100" xmlns="http://www.w3.org/2000/svg"%3E%3Cfilter id="noise"%3E%3CfeTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" /%3E%3C/filter%3E%3Crect width="100%25" height="100%25" filter="url(%23noise)" opacity="0.5"/%3E%3C/svg%3E')`,
+                }}
+            />
 
             {!unlocked ? (
                 <div className="text-center space-y-4 z-10">

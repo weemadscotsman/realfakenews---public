@@ -24,9 +24,9 @@ const FEATURES = [
 ];
 
 const PRICING = {
-    monthly: { id: 'monthly', name: 'Monthly', price: '$9.99', period: '/mo', description: 'Cancel anytime (we will judge you).', popular: true },
-    yearly: { id: 'yearly', name: 'Yearly', price: '$99.99', period: '/yr', description: 'Save $20/year. Commitment issues?', popular: false, savings: 'Save 17%' },
-    ironic: { id: 'ironic', name: 'Ironic', price: '$2.50', period: '/mo', description: 'You get literally nothing. No refunds.', popular: false }
+    monthly: { id: 'monthly', name: 'Monthly', price: '$2.50', period: '/mo', description: 'Only Two Fitty. Cancel anytime (we will judge you).', popular: true },
+    yearly: { id: 'yearly', name: 'Yearly', price: '$30.00', period: '/yr', description: 'Two Fitty x 12. Commitment issues?', popular: false, savings: 'Save 0%' },
+    ironic: { id: 'ironic', name: 'Ironic', price: '$2.50', period: '/mo', description: 'You pay us to judge you. No refunds.', popular: false }
 };
 
 const MembershipPage = () => {
@@ -110,13 +110,13 @@ const MembershipPage = () => {
                         <Crown size={16} /> Join the Elite
                     </div>
                     <h1 className="text-5xl md:text-7xl font-black italic tracking-tighter uppercase">
-                        RealFake <span className="text-red-600">Premium</span>
+                        Only <span className="text-red-600">Two Fitty</span>
                     </h1>
-                    <p className="text-xl text-zinc-400">Upgrade your existence.</p>
+                    <p className="text-xl text-zinc-400">$2.50. No more. No less. Per person.</p>
                     <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-zinc-500">
+                        <span className="flex items-center gap-1"><Check size={14} className="text-green-500" /> "Only Two Fitty"</span>
                         <span className="flex items-center gap-1"><Check size={14} className="text-green-500" /> Stripe or Crypto</span>
                         <span className="flex items-center gap-1"><Check size={14} className="text-green-500" /> Cancel Anytime</span>
-                        <span className="flex items-center gap-1"><Check size={14} className="text-green-500" /> Instant Access</span>
                     </div>
                 </div>
 
@@ -217,7 +217,7 @@ const MembershipPage = () => {
                     ) : (
                         <div className="bg-gradient-to-br from-[#00ff41]/10 to-blue-500/10 border border-[#00ff41]/20 rounded-3xl p-8">
                             <h3 className="font-display text-xl font-bold text-white mb-4">
-                                Why Go Premium?
+                                Why Pay Two Fitty?
                             </h3>
                             <div className="space-y-4">
                                 <div className="flex items-start gap-3">
@@ -273,8 +273,9 @@ const MembershipPage = () => {
                 <div className="max-w-2xl mx-auto text-center">
                     <h3 className="text-2xl font-bold mb-6">Questions?</h3>
                     <div className="space-y-4 text-zinc-400 text-sm">
+                        <p><strong className="text-white">How much?</strong><br />Only Two Fitty ($2.50). No more. No less.</p>
                         <p><strong className="text-white">Real subscription?</strong><br />Yes. Real money for fake news.</p>
-                        <p><strong className="text-white">Can I cancel?</strong><br />Yes. Anytime.</p>
+                        <p><strong className="text-white">Can I cancel?</strong><br />Yes. Anytime. (We'll judge you silently).</p>
                         <p><strong className="text-white">Crypto payments?</strong><br />Yes! BTC, USDT (TRC20), XRP, and Polygon accepted.</p>
                     </div>
                 </div>

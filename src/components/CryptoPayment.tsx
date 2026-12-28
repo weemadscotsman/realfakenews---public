@@ -13,10 +13,10 @@ interface CryptoPaymentProps {
 }
 
 const PLAN_DETAILS = {
-  monthly: { price: 9.99, name: 'Premium Monthly' },
-  yearly: { price: 99.99, name: 'Premium Yearly' },
-  ironic: { price: 2.50, name: 'Ironic Tier' },
-  lifetime: { price: 299.99, name: 'Lifetime Access' },
+  monthly: { price: 2.50, name: 'Only Two Fitty Monthly' },
+  yearly: { price: 30.00, name: 'Two Fitty x 12 Yearly' },
+  ironic: { price: 2.50, name: 'Ironic Tier (Still Two Fitty)' },
+  lifetime: { price: 2.50, name: 'Lifetime Two Fitty' },
 };
 
 const CRYPTO_OPTIONS = [

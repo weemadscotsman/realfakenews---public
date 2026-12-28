@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Twitter, Facebook, Instagram, Youtube, Mail, ShieldCheck, Loader2, Check } from 'lucide-react';
 import { toast } from 'sonner';
+import { ApiStatusCheck } from './ApiStatusCheck';
 
 const SAFETY_LEVELS = [
   { level: "Mandatory", color: "text-green-500" },
@@ -107,6 +108,12 @@ const Footer: React.FC = () => {
               The world's most trusted source of completely fabricated information.
               If you believe anything here, we have a bridge to sell you.
             </p>
+            <p className="text-red-500 text-xs font-bold uppercase tracking-wider mb-4">
+              Fact-Optional Journalism
+            </p>
+            <p className="text-gray-500 text-xs italic">
+              It's just like the real thing.
+            </p>
             <div className="flex gap-4">
               <a href="https://twitter.com/realfakenews" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-white transition-colors" aria-label="Follow us on Twitter">
                 <Twitter size={20} />
@@ -165,6 +172,8 @@ const Footer: React.FC = () => {
             ) : (
               <form onSubmit={handleSubscribe} className="flex gap-2">
                 <input
+                  id="email-subscribe"
+                  name="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -193,7 +202,8 @@ const Footer: React.FC = () => {
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <p className="text-gray-500 text-xs text-center md:text-left">
               © {new Date().getFullYear()} RealFake News. All rights reserved.
-              Not responsible for any loss of faith in journalism. <span className="text-gray-700 ml-2">v2.0 - The Sheila Edition</span>
+              Fact-Optional Journalism™ — It's just like the real thing.
+              <span className="text-gray-700 ml-2">v2.0 - The Sheila Edition</span>
             </p>
             <div className="flex gap-6">
               {footerLinks.legal.map((link) => (
@@ -207,6 +217,11 @@ const Footer: React.FC = () => {
               ))}
             </div>
           </div>
+        </div>
+
+        {/* API Status - Shows if AI is configured */}
+        <div className="mt-8">
+          <ApiStatusCheck />
         </div>
 
         {/* Disclaimer */}

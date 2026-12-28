@@ -1,0 +1,375 @@
+/**
+ * Offline test of the publishing pipeline. No API keys and no real AI calls.
+ *
+ *   npx tsx scripts/verify-newsroom.ts
+ *
+ * Uses Netlify's own BlobsServer for storage and a fake AI server that can be told to
+ * misbehave. Every function call runs in its own Node process, like separate instances.
+ * FUNCTIONS_DIR can point at zip-it-and-ship-it output to test the real bundles instead.
+ */
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { BlobsServer } from '@netlify/blobs/server';
+import { getStore } from '@netlify/blobs';
+
+const FUNCTIONS_DIR = path.resolve(process.env.FUNCTIONS_DIR || 'netlify/functions');
+const SECRET = 'test-admin-secret';
+const today = new Date().toISOString().slice(0, 10);
+
+// ---------------------------------------------------------------- child mode
+if (process.argv[2] === '--call') {
+  const { fn, url, method, body, headers } = JSON.parse(process.argv[3]);
+  const file = pathToFileURL(
+    process.env.FUNCTIONS_DIR
+      ? path.join(FUNCTIONS_DIR, fn, 'netlify/functions', `${fn}.mjs`)
+      : path.join(FUNCTIONS_DIR, `${fn}.ts`)
+  ).href;
+  let handler = (await import(file)).default;
+  while (handler && typeof handler !== 'function') handler = handler.default;
+  const out: any = {};
+  try {
+    const res = await handler(new Request(url, { method, headers, body }), {});
+    if (res) {
+      out.status = res.status;
+      out.location = res.headers.get('location');
+      out.text = await res.text();
+    }
+  } catch (err: any) {
+    out.threw = String(err?.message || err);
+  }
+  await fs.writeFile(process.argv[4], JSON.stringify(out));
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------- fake AI
+type Safety = 'ok' | 'http500' | 'garbage' | 'missing' | 'stringy' | 'flag-politics' | 'flag-extras' | 'flag-most';
+let safety: Safety = 'ok';
+let writersBroken = false;
+let writerDelayMs = 40;
+let calls = { writer: 0, safety: 0 };
+let reviewedText = '';
+
+const ai = http.createServer(async (req, res) => {
+  let raw = '';
+  for await (const c of req) raw += c;
+  if (req.url?.endsWith('/models')) return res.end('{"data":[]}');
+  const body = JSON.parse(raw);
+  const system: string = body.messages[0].content;
+  const user: string = body.messages.at(-1).content;
+  const reply = (v: unknown) =>
+    res.end(
+      JSON.stringify({
+        model: body.model,
+        choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }],
+      })
+    );
+  res.setHeader('content-type', 'application/json');
+
+  if (system.includes('safety editor')) {
+    calls.safety++;
+    const items: { id: string; text: string }[] = JSON.parse(user).items;
+    reviewedText += items.map((i) => i.text).join('\n');
+    if (safety === 'http500') { res.statusCode = 500; return res.end('{}'); }
+    if (safety === 'garbage') return reply('Looks fine to me!');
+    if (safety === 'missing') return reply({ results: items.slice(1).map((i) => ({ id: i.id, safe: true })) });
+    if (safety === 'stringy') return reply({ results: items.map((i) => ({ id: i.id, safe: 'true' })) });
+    const bad = (id: string) =>
+      (safety === 'flag-politics' && id === 'politics') ||
+      (safety === 'flag-extras' && /^(edition-theme|comments-|ad-|thread-|joke|.*-debate-)/.test(id)) ||
+      (safety === 'flag-most' && !['breaking', 'tech'].includes(id));
+    return reply({ results: items.map((i) => ({ id: i.id, safe: !bad(i.id), reason: 'test' })) });
+  }
+  if (system.includes('satirical news for Real Fake News')) {
+    calls.writer++;
+    if (writersBroken) return reply('not json');
+    await new Promise((r) => setTimeout(r, writerDelayMs));
+    const n = calls.writer;
+    return reply({
+      headline: `Kettle ${n} Declares War`,
+      subheadline: 'SUBHEAD-MARK',
+      excerpt: 'An excerpt',
+      content: '<p onclick="x()">Body</p><script>alert(1)</script><img src=x onerror=y><p>DEEP-BODY-MARK</p>',
+      callbacks: [],
+    });
+  }
+  if (system.includes('sitcom newsroom gossip'))
+    return reply({
+      storyComments: Object.fromEntries(
+        ['breaking', 'politics', 'tech'].map((s) => [s, [{ character: 'Nonna', avatar: 'N', role: 'Judge', stance: 'pro', quote: 'CRITIC-MARK' }]])
+      ),
+      castDebates: [{ topic: 'CRITIC-MARK', participants: [{ character: 'Clive', avatar: 'C', line: 'CRITIC-MARK' }], verdict: 'v' }],
+      sponsoredPitches: [],
+    });
+  return reply({
+    headlineTheme: 'EDITOR-MARK theme',
+    editionSummary: 'EDITOR-MARK summary',
+    threadUpdates: [{ title: 'EDITOR-MARK thread', summary: 'EDITOR-MARK', characters: ['Unit 404'], status: 'active' }],
+    newRecurringJoke: 'EDITOR-MARK recurring joke',
+  });
+});
+const listen = (s: http.Server) =>
+  new Promise<number>((r) => s.listen(0, '127.0.0.1', () => r((s.address() as any).port)));
+
+// ---------------------------------------------------------------- harness
+/**
+ * BlobsServer checks the version and writes in two separate steps, so parallel conditional
+ * writes can both succeed. The hosted service documents them as conditional, so queue them here.
+ */
+class AtomicBlobsServer extends BlobsServer {
+  constructor(options: ConstructorParameters<typeof BlobsServer>[0]) {
+    super(options);
+    const self = this as any;
+    const put = self.put.bind(this);
+    let queue: Promise<unknown> = Promise.resolve();
+    self.put = (req: Request) => (queue = queue.then(() => put(req)));
+  }
+}
+
+const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'rfn-test-'));
+const aiPort = await listen(ai);
+let blobs: BlobsServer;
+let blobContext: any;
+let dispatched: any[] = [];
+
+const site = http.createServer(async (req, res) => {
+  let raw = '';
+  for await (const c of req) raw += c;
+  if (req.url === '/.netlify/functions/newsroom-worker-background') dispatched.push(JSON.parse(raw));
+  res.statusCode = 202;
+  res.end();
+});
+const sitePort = await listen(site);
+const ORIGIN = `http://127.0.0.1:${sitePort}`;
+
+async function freshStorage() {
+  if (blobs) await blobs.stop();
+  blobs = new AtomicBlobsServer({ directory: await fs.mkdtemp(path.join(tmp, 'blobs-')), token: 't', logger: () => {} });
+  const { port } = await blobs.start();
+  const edgeURL = `http://127.0.0.1:${port}`;
+  blobContext = { edgeURL, uncachedEdgeURL: edgeURL, token: 't', siteID: 'site', deployID: 'dep', primaryRegion: 'us-east-2' };
+  dispatched = [];
+  calls = { writer: 0, safety: 0 };
+  safety = 'ok';
+  writersBroken = false;
+  writerDelayMs = 40;
+  reviewedText = '';
+}
+const store = () => getStore({ name: 'rfnn-newsroom', consistency: 'strong', ...blobContext });
+const read = (key: string) => store().get(key, { type: 'json' }) as Promise<any>;
+
+let n = 0;
+async function call(fn: string, opt: { qs?: string; method?: string; body?: unknown; headers?: any; env?: any } = {}) {
+  const out = path.join(tmp, `out-${n++}.json`);
+  const arg = JSON.stringify({
+    fn,
+    url: `${ORIGIN}/.netlify/functions/${fn}${opt.qs || ''}`,
+    method: opt.method || (opt.body ? 'POST' : 'GET'),
+    body: opt.body ? JSON.stringify(opt.body) : undefined,
+    headers: opt.headers || {},
+  });
+  const child = spawn(process.execPath, [...process.execArgv, process.argv[1], '--call', arg, out], {
+    stdio: process.env.VERBOSE ? 'inherit' : 'ignore',
+    env: {
+      PATH: process.env.PATH,
+      FUNCTIONS_DIR: process.env.FUNCTIONS_DIR || '',
+      AWS_LAMBDA_FUNCTION_NAME: 'pretend-we-are-deployed',
+      NETLIFY_BLOBS_CONTEXT: Buffer.from(JSON.stringify(blobContext)).toString('base64'),
+      URL: ORIGIN,
+      NVIDIA_NIM_BASE_URL: `http://127.0.0.1:${aiPort}/v1`,
+      NVIDIA_NIM_API_KEY: 'fake-key-for-tests',
+      NEWSROOM_ADMIN_SECRET: SECRET,
+      NEWSROOM_MIN_GAP_MS: '0',
+      ...opt.env,
+    },
+  });
+  await new Promise((r) => child.on('exit', r));
+  const res = JSON.parse(await fs.readFile(out, 'utf8'));
+  return { ...res, json: res.text?.startsWith('{') ? JSON.parse(res.text) : undefined };
+}
+const work = (env?: any) => call('newsroom-worker-background', { body: dispatched.at(-1), env });
+const auth = { 'x-newsroom-secret': SECRET };
+const id = `morning-${today}`;
+
+let passed = 0;
+async function test(name: string, fn: () => Promise<void>) {
+  await freshStorage();
+  await fn();
+  passed++;
+  console.log(`PASS  ${name}`);
+}
+
+// ---------------------------------------------------------------- tests
+await test('a normal edition is published and readable from other processes', async () => {
+  await call('newsroom-morning');
+  assert.equal(dispatched.length, 1);
+  assert.equal((await work()).threw, undefined);
+  const latest = (await call('get-latest-edition', { qs: '?includeCanon=1&includePromoStats=1' })).json;
+  assert.equal(latest.edition.id, id);
+  assert.equal(latest.edition.stories.length, 9);
+  assert.equal(latest.canonMemory.recentEditions[0].editionId, id);
+  assert.equal(Object.values<any>(latest.promoStats.items).reduce((a, p) => a + p.impressions, 0), 3);
+  const { slug, content } = latest.edition.stories[4];
+  assert.ok(!/script|onclick|<img/.test(content) && content.includes('<p>'), content);
+  assert.equal((await call('get-latest-edition', { qs: `?slug=${slug}` })).json.story.slug, slug);
+  const job = (await call('newsroom-cycle', { qs: `?job=${id}`, headers: auth })).json.job;
+  assert.equal(job.status, 'published');
+  assert.equal(job.receipt.stories, 9);
+  assert.equal(job.token, undefined);
+  for (const mark of ['SUBHEAD-MARK', 'DEEP-BODY-MARK', 'CRITIC-MARK', 'EDITOR-MARK'])
+    assert.ok(reviewedText.includes(mark), `${mark} never reached the safety review`);
+});
+
+await test('schedule firing twice and late retries make no second edition', async () => {
+  await call('newsroom-morning');
+  const first = dispatched[0];
+  await work();
+  const before = JSON.stringify(await read(`edition:${id}`));
+  const writes = calls.writer;
+  await call('newsroom-morning');
+  assert.equal(dispatched.length, 1, 'published slot must not be dispatched again');
+  await call('newsroom-worker-background', { body: first });
+  assert.equal(calls.writer, writes);
+  assert.equal(JSON.stringify(await read(`edition:${id}`)), before);
+  assert.equal((await read('edition-index')).length, 1);
+});
+
+await test('five workers starting at once: one runs', async () => {
+  await call('newsroom-morning');
+  await Promise.all(Array.from({ length: 5 }, () => work()));
+  assert.equal(calls.writer, 9);
+  assert.equal((await read('edition-index')).length, 1);
+  assert.equal((await read('canon-memory')).recentEditions.length, 1);
+});
+
+await test('two runs that both finish writing: first commit wins, state counted once', async () => {
+  await call('newsroom-morning');
+  writerDelayMs = 1500;
+  const slow = work();
+  while (calls.writer < 2) await new Promise((r) => setTimeout(r, 20));
+  const job = await read(`job:${id}`);
+  await store().setJSON(`job:${id}`, { ...job, leaseUntil: new Date(0).toISOString() });
+  await Promise.all([slow, work()]);
+  assert.equal(calls.writer, 18, 'both runs should have generated');
+  const edition = await read(`edition:${id}`);
+  assert.equal((await read('latest-edition')).runId, edition.runId);
+  assert.equal((await read('edition-index')).length, 1);
+  assert.equal((await read('canon-memory')).recentEditions.length, 1);
+  const stats = await read('promo-stats');
+  assert.equal(Object.values<any>(stats.items).reduce((a, p) => a + p.impressions, 0), 3);
+});
+
+await test('crash after commit: the retry finishes the same edition without writing a new one', async () => {
+  await call('newsroom-morning');
+  await work();
+  const edition = await read(`edition:${id}`);
+  for (const k of ['latest-edition', 'edition-index', 'canon-memory', 'promo-stats', `article:${edition.stories[0].slug}`])
+    await store().delete(k);
+  const job = await read(`job:${id}`);
+  await store().setJSON(`job:${id}`, { ...job, status: 'failed' });
+  const writes = calls.writer;
+  await work();
+  assert.equal(calls.writer, writes);
+  assert.equal((await read('latest-edition')).runId, edition.runId);
+  assert.equal((await read('canon-memory')).recentEditions.length, 1);
+  assert.ok(await read(`article:${edition.stories[0].slug}`));
+});
+
+for (const mode of ['http500', 'garbage', 'missing', 'stringy'] as Safety[])
+  await test(`safety review broken (${mode}): nothing published, then recovers on retry`, async () => {
+    safety = mode;
+    await call('newsroom-morning');
+    assert.ok((await work()).threw, 'worker must fail so Netlify retries it');
+    assert.equal(await read(`edition:${id}`), null);
+    assert.equal(await read('latest-edition'), null);
+    assert.equal(await read('canon-memory'), null);
+    assert.equal((await read(`job:${id}`)).status, 'held');
+    safety = 'ok';
+    assert.equal((await work()).threw, undefined);
+    assert.equal((await read('latest-edition')).id, id);
+  });
+
+await test('safety switched off, no key, or no safety key: nothing published', async () => {
+  for (const env of [{ NVIDIA_NIM_ENABLE_SAFETY_GUARD: 'false' }, { NVIDIA_NIM_API_KEY: '' }]) {
+    await call('newsroom-morning');
+    assert.ok((await work(env)).threw);
+    assert.equal(await read('latest-edition'), null);
+  }
+});
+
+await test('a flagged story is left out; a mostly flagged edition is held', async () => {
+  safety = 'flag-politics';
+  await call('newsroom-morning');
+  await work();
+  const sections = (await read('latest-edition')).stories.map((s: any) => s.section);
+  assert.ok(sections.length === 8 && !sections.includes('politics'));
+  safety = 'flag-most';
+  await call('newsroom-evening');
+  assert.ok((await work()).threw);
+  assert.equal((await read('latest-edition')).id, id, 'last good edition must stay up');
+});
+
+await test('flagged debates, comments, theme and canon never reach the site', async () => {
+  safety = 'flag-extras';
+  await call('newsroom-morning');
+  await work();
+  for (const key of ['latest-edition', 'canon-memory'])
+    assert.ok(!/CRITIC-MARK|EDITOR-MARK/.test(JSON.stringify(await read(key))), key);
+});
+
+await test('all writers broken: no filler edition', async () => {
+  writersBroken = true;
+  await call('newsroom-morning');
+  assert.ok((await work()).threw);
+  assert.equal(await read('latest-edition'), null);
+});
+
+await test('evening builds on morning and takes over the front page', async () => {
+  await call('newsroom-morning');
+  await work();
+  await call('newsroom-evening');
+  await work();
+  const canon = await read('canon-memory');
+  assert.equal(canon.recentEditions.length, 2);
+  assert.equal(canon.activeThreads.find((t: any) => t.title === 'EDITOR-MARK thread').escalationCount, 2);
+  assert.equal((await read('latest-edition')).editionType, 'evening');
+  assert.equal((await call('get-latest-edition', { qs: '?list=1' })).json.editions.length, 2);
+});
+
+await test('12 clicks at once from separate processes are all counted; bad ids get 404', async () => {
+  const hits = await Promise.all(Array.from({ length: 12 }, () => call('promo-click', { qs: '?id=purp-tv-web' })));
+  assert.ok(hits.every((h) => h.status === 302 && h.location.startsWith('https://')));
+  assert.equal((await read('promo-stats')).items['purp-tv-web'].clicks, 12);
+  assert.equal((await call('promo-click', { qs: '?id=evil' })).status, 404);
+});
+
+await test('strangers cannot start runs, forge jobs or use the probe', async () => {
+  const body = { edition: 'special' };
+  assert.equal((await call('newsroom-cycle', { body })).status, 401);
+  assert.equal((await call('newsroom-cycle', { body, env: { NEWSROOM_ADMIN_SECRET: '' } })).status, 401);
+  assert.equal((await call('newsroom-scheduled', { qs: '?manual=true' })).status, 410);
+  assert.equal((await call('check-api-status', { qs: '?probe=1' })).status, 401);
+  await call('newsroom-morning');
+  await call('newsroom-worker-background', { body: { jobId: id, token: 'guess' } });
+  assert.equal(calls.writer, 0);
+  assert.equal((await call('newsroom-cycle', { body, headers: auth })).status, 202);
+});
+
+await test('storage missing on a deployed site is an error, not a silent local write', async () => {
+  const env = { NETLIFY_BLOBS_CONTEXT: '' };
+  assert.ok((await call('newsroom-morning', { env })).threw);
+  assert.equal((await call('get-latest-edition', { env })).status, 500);
+  assert.equal((await call('check-api-status', { env })).json.storage.backend, 'unavailable');
+});
+
+console.log(`\n${passed} tests passed.`);
+await blobs!.stop();
+ai.close();
+site.close();
+await fs.rm(tmp, { recursive: true, force: true });
+process.exit(0);

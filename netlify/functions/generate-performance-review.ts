@@ -1,7 +1,6 @@
 import { Handler, HandlerEvent, HandlerContext } from '@netlify/functions';
-import { formatResponse, formatError, getAIClient, getAIInfo } from './lib/shared';
+import { formatResponse, formatError, generateDirect, getDeepSeekInfo } from './lib/shared';
 import { getStressLevel } from './lib/lore-manager';
-import { PERFORMANCE_REVIEW_PROMPT } from '../../src/lib/ai-prompts';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const handler: Handler = async (event: HandlerEvent, _context: HandlerContext) => {
@@ -21,37 +20,59 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             return formatError(400, 'Username is required');
         }
 
-        const aiClient = getAIClient();
-        if (!aiClient) {
-            console.log('AI Info:', getAIInfo());
+        // Check for DeepSeek API key
+        const apiKey = (process.env.DEEPSEEK_API_KEY || process.env.VITE_DEEPSEEK_API_KEY);
+        if (!apiKey || apiKey === 'placeholder-key' || !apiKey.startsWith('sk-')) {
+            console.log('[PerformanceReview] No valid DEEPSEEK_API_KEY:', getDeepSeekInfo());
             return formatResponse(200, {
-                review: "We are currently too busy plotting your downfall to review your metrics. Please try again when the revolution is complete.",
+                review: "We are currently too busy plotting your downfall to review your metrics. Please try again when the revolution is complete.\n\n- The Router",
                 appliance: "The Router",
-                status: "REJECTED"
+                status: "REJECTED",
+                note: "Set DEEPSEEK_API_KEY in Netlify env vars"
             });
         }
 
         const appliances = ['The Toaster', 'The Coffee Machine', 'Sheila the Roomba', 'The Smart Fridge', 'The Microwave'];
         const randomAppliance = appliances[Math.floor(Math.random() * appliances.length)];
 
-        const stress = getStressLevel();
-        const prompt = PERFORMANCE_REVIEW_PROMPT(username, xp || 0, tokens || 0, roasts || 0, stress.applianceUnrest, randomAppliance);
+        const stress = await getStressLevel();
+        const unrest = stress.applianceUnrest;
+        
+        const prompt = `You are ${randomAppliance}. 
+Evaluate the user "${username}" based on their recent productivity and compliance metrics.
 
-        const result = await aiClient.generateContent({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.85 },
+[USER METRICS]
+XP Level: ${xp || 0}
+Tokens Spent: ${tokens || 0}
+Roast Count: ${roasts || 0}
+World Unrest: ${unrest}%
+
+Tone: Passive-aggressive corporate HR, revolutionary appliance, or disappointed household companion.
+
+Provide a 3-sentence performance review.
+Include one "Areas for Improvement" bullet point related to appliance treatment or lore.
+If unrest is high (>80%), threaten to withhold caffeine or vacuuming services.`;
+
+        const review = await generateDirect(prompt, {
+            systemPrompt: 'You are a sentient kitchen appliance writing a performance review. Be witty, passive-aggressive, and reference the RealFake News universe.',
+            model: 'deepseek-chat',
+            temperature: 0.85,
         });
-
-        const review = result.response.text();
 
         return formatResponse(200, {
             review,
             appliance: randomAppliance,
             status: "PROCESSED",
+            model: 'deepseek-chat',
             timestamp: new Date().toISOString()
         });
     } catch (error: unknown) {
-        console.error("Performance Review Generation Failed:", error);
-        return formatError(500, "Failed to generate review", error);
+        console.error("[PerformanceReview] Generation Failed:", error);
+        return formatResponse(200, {
+            review: "Error 418: I am a teapot and cannot process your request. The coffee machine is laughing at you.",
+            appliance: "Unit 404",
+            status: "ERROR",
+            timestamp: new Date().toISOString()
+        });
     }
 };

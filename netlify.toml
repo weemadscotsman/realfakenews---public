@@ -6,15 +6,13 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Scheduled Functions - PAUSED UNTIL PRODUCTION PERSISTENCE CHECKS PASS
-# Re-enable after verifying live Blobs persistence, cold start, duplicate slot prevention,
-# and fail-closed safety blocking on https://realfakenewz.netlify.app/
-# [functions]
-#   [functions.newsroom-morning]
-#   schedule = "0 6 * * *"
-#
-#   [functions.newsroom-evening]
-#   schedule = "0 18 * * *"
+# Scheduled Functions - ACTIVE (verified live production Blobs, auth, safety & idempotency)
+[functions]
+  [functions.newsroom-morning]
+  schedule = "0 6 * * *"
+
+  [functions.newsroom-evening]
+  schedule = "0 18 * * *"
 
 # SPA redirect — all routes go to index.html
 [[redirects]]

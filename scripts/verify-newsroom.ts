@@ -392,6 +392,28 @@ await test('12 clicks at once from separate processes are all counted; bad ids g
   assert.equal((await call('promo-click', { qs: '?id=evil' })).status, 404);
 });
 
+await test('Book of Eddie four advert links redirect cleanly and count clicks per advert', async () => {
+  const expected: Record<string, string> = {
+    'book-of-eddie-vol1-kindle': 'https://www.amazon.co.uk/dp/B0HY4981KW',
+    'book-of-eddie-vol1-paperback': 'https://www.amazon.co.uk/dp/B0HY46K3B1',
+    'book-of-eddie-vol2-kindle': 'https://www.amazon.co.uk/dp/B0HY4G768S',
+    'book-of-eddie-vol2-paperback': 'https://www.amazon.co.uk/dp/B0HY4C996X',
+  };
+  for (const [id, url] of Object.entries(expected)) {
+    const res = await call('promo-click', { qs: `?id=${id}&edition=test&slot=verify` });
+    assert.equal(res.status, 302, `${id} should return 302`);
+    assert.equal(res.location, url, `${id} should redirect to exact clean Amazon URL`);
+    assert.ok(!res.location.includes('?') && !res.location.includes('utm_'), `${id} must have no tracking params`);
+  }
+  const res2 = await call('promo-click', { qs: '?id=book-of-eddie-vol1-kindle&edition=test&slot=verify-2' });
+  assert.equal(res2.status, 302);
+  const stats = await read('promo-stats');
+  assert.equal(stats.items['book-of-eddie-vol1-kindle'].clicks, 2);
+  assert.equal(stats.items['book-of-eddie-vol1-paperback'].clicks, 1);
+  assert.equal(stats.items['book-of-eddie-vol2-kindle'].clicks, 1);
+  assert.equal(stats.items['book-of-eddie-vol2-paperback'].clicks, 1);
+});
+
 await test('strangers cannot start runs, forge jobs or use the probe', async () => {
   const body = { edition: 'special' };
   assert.equal((await call('newsroom-cycle', { body })).status, 401);

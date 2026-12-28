@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { FreakyFourTakeover } from '@/sections/FreakyFourTakeover';
 import { Goopeining } from '@/sections/Goopeining';
 import { HeroNarrative } from '@/sections/HeroNarrative';
+import { BookOfEddieAdvert } from '@/components/BookOfEddieAdvert';
 import { LiveNewsBroadcast } from '@/components/LiveNewsBroadcast';
 import { GitGossDesk } from '@/components/GitGossDesk';
 import { SectionStorySpread } from '@/sections/SectionStorySpread';
@@ -152,7 +153,7 @@ function Home() {
               </span>
             ) : null}
             {edition && (
-              <span className="text-gray-300 truncate max-w-md">{edition.headlineTheme}</span>
+              <span className="text-gray-300 truncate min-w-0 max-w-full sm:max-w-md">{edition.headlineTheme}</span>
             )}
           </div>
           <div className="flex items-center gap-3 text-gray-400">
@@ -171,6 +172,9 @@ function Home() {
 
       {/* HERO - Lead story from published edition */}
       <HeroNarrative />
+
+      {/* Clearly labelled advert: The Book of Eddie (Volumes One & Two) */}
+      <BookOfEddieAdvert slot="home-lead" />
 
       {/* LIVE 24/7 20-SECOND VIDEO BROADCAST STUDIO */}
       <LiveNewsBroadcast />

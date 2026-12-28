@@ -11,6 +11,7 @@ import { getStoryById, initializeArchive } from '@/lib/archive-migration';
 import { RansomNote } from '@/components/RansomNote';
 import { OpenGraph } from '@/components/OpenGraph';
 import { SponsoredInterruption } from '@/components/SponsoredInterruption';
+import { BookOfEddieAdvert } from '@/components/BookOfEddieAdvert';
 import { useNewsroom } from '@/context/NewsroomContext';
 import type { TeaCircleComment, ApplianceComment, SponsoredBreak } from '@/types/newsroom';
 
@@ -311,6 +312,7 @@ const ArticlePage: React.FC = () => {
 
           {/* Clearly labelled Sponsored Interruption */}
           <SponsoredInterruption promo={inlinePromo} compact />
+          <BookOfEddieAdvert compact slot="article-footer" />
 
           {/* Cast Tea Circle & Appliance Reactions */}
           {((article.teaCircleComments && article.teaCircleComments.length > 0) ||

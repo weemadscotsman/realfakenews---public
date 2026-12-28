@@ -554,6 +554,43 @@ await test('broadcast-api respects RFN_BROADCAST_KILL_SWITCH and tracks playout 
   assert.equal(got.json.metrics.playStarts, 1);
 });
 
+await test('subscribe-newsletter persists subscribers durably in Blobs and deduplicates', async () => {
+  const first = await call('subscribe-newsletter', {
+    method: 'POST',
+    body: { email: 'eddie@example.com' },
+  });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.success, true);
+  assert.equal(first.json.alreadySubscribed, false);
+  assert.ok(first.json.message.includes('outbound mailer'));
+
+  const dup = await call('subscribe-newsletter', {
+    method: 'POST',
+    body: { email: 'EDDIE@example.com' },
+  });
+  assert.equal(dup.status, 200);
+  assert.equal(dup.json.alreadySubscribed, true);
+
+  const stored = await read('newsletter-subscribers');
+  assert.ok(stored.subscribers['eddie@example.com']);
+  assert.equal(Object.keys(stored.subscribers).length, 1);
+});
+
+await test('canon records recentCharacterQuotes and avoids duplicate appliance comment templates', async () => {
+  await call('newsroom-morning');
+  await work();
+
+  const canon = await read('canon-memory');
+  assert.ok(canon.recentCharacterQuotes && Object.keys(canon.recentCharacterQuotes).length > 0);
+
+  const edition = await read('latest-edition');
+  const allApplianceLines = edition.stories.flatMap((s: any) =>
+    (s.applianceComments || []).map((a: any) => `${a.appliance}: ${a.comment.replace(/".*?"/g, '"X"')}`)
+  );
+  const uniqueLines = new Set(allApplianceLines);
+  assert.equal(uniqueLines.size, allApplianceLines.length, 'duplicate appliance template found in same edition');
+});
+
 console.log(`\n${passed} tests passed.`);
 await blobs!.stop();
 ai.close();

@@ -1,89 +1,117 @@
-import { headers, formatResponse, formatError } from './lib/shared';
-import * as Sentry from '@sentry/node';
+/**
+ * Newsletter Dispatch Signup (Netlify Functions v2)
+ *
+ * Persists subscribers durably in Netlify Blobs (`newsletter-subscribers`) so signups
+ * survive cold starts and separate function instances. Honestly states that outbound
+ * email sending activates once the mailer provider is connected.
+ */
 
-// Initialize Sentry if DSN is available
-if (process.env.SENTRY_DSN) {
-    Sentry.init({
-        dsn: process.env.SENTRY_DSN,
-        environment: process.env.NODE_ENV || 'development',
-        tracesSampleRate: 0.1,
-    });
-}
+import { headers } from './lib/shared';
+import { updateJson } from './lib/edition-store';
 
 interface NewsletterSubscriber {
-    email: string;
-    subscribed_at: string;
-    source: string;
-    preferences?: {
-        daily_digest: boolean;
-        breaking_news: boolean;
-        promotions: boolean;
-    };
+  email: string;
+  subscribedAt: string;
+  source: string;
+  preferences: {
+    daily_digest: boolean;
+    breaking_news: boolean;
+    promotions: boolean;
+  };
 }
 
-// In-memory storage for newsletter subscribers (replace with Supabase in production)
-const subscribers = new Map<string, NewsletterSubscriber>();
+interface SubscriberStore {
+  updatedAt: string;
+  subscribers: Record<string, NewsletterSubscriber>;
+}
 
-export const handler = async (event: any) => {
-    // CORS preflight
-    if (event.httpMethod === 'OPTIONS') {
-        return { statusCode: 200, headers };
+const STORE_KEY = 'newsletter-subscribers';
+
+function jsonRes(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+export default async (req: Request): Promise<Response> => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers });
+  }
+
+  if (req.method !== 'POST') {
+    return jsonRes(405, { success: false, error: 'Method not allowed' });
+  }
+
+  try {
+    const body = (await req.json().catch(() => null)) as {
+      email?: string;
+      preferences?: Partial<NewsletterSubscriber['preferences']>;
+    } | null;
+
+    const rawEmail = String(body?.email || '').trim().toLowerCase();
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || rawEmail.length > 254) {
+      return jsonRes(400, { success: false, error: 'Please enter a valid email address.' });
     }
 
-    if (event.httpMethod !== 'POST') {
-        return formatError(405, 'Method not allowed');
+    let alreadySubscribed = false;
+    let savedRecord: NewsletterSubscriber | null = null;
+    const nowIso = new Date().toISOString();
+
+    await updateJson<SubscriberStore>(STORE_KEY, (current) => {
+      const map = { ...(current?.subscribers || {}) };
+      if (map[rawEmail]) {
+        alreadySubscribed = true;
+        savedRecord = map[rawEmail];
+        return null;
+      }
+      const next: NewsletterSubscriber = {
+        email: rawEmail,
+        subscribedAt: nowIso,
+        source: 'website_footer',
+        preferences: {
+          daily_digest: body?.preferences?.daily_digest ?? true,
+          breaking_news: body?.preferences?.breaking_news ?? true,
+          promotions: body?.preferences?.promotions ?? false,
+        },
+      };
+      map[rawEmail] = next;
+      savedRecord = next;
+      return {
+        updatedAt: nowIso,
+        subscribers: map,
+      };
+    });
+
+    if (alreadySubscribed) {
+      return jsonRes(200, {
+        success: true,
+        alreadySubscribed: true,
+        message: "You're already saved on our dispatch list!",
+      });
     }
 
-    try {
-        const { email, preferences } = JSON.parse(event.body);
-
-        // Validate email
-        if (!email || !email.includes('@')) {
-            return formatError(400, 'Invalid email address');
-        }
-
-        const normalizedEmail = email.toLowerCase().trim();
-
-        // Check if already subscribed
-        if (subscribers.has(normalizedEmail)) {
-            return formatResponse(200, {
-                success: true,
-                message: "You're already subscribed! (We won't tell anyone you tried twice)",
-                alreadySubscribed: true
-            });
-        }
-
-        // Store subscriber
-        const subscriber: NewsletterSubscriber = {
-            email: normalizedEmail,
-            subscribed_at: new Date().toISOString(),
-            source: 'website_footer',
-            preferences: {
-                daily_digest: preferences?.daily_digest ?? true,
-                breaking_news: preferences?.breaking_news ?? true,
-                promotions: preferences?.promotions ?? false,
-            }
-        };
-
-        subscribers.set(normalizedEmail, subscriber);
-
-        // TODO: Integrate with email service (SendGrid, Mailgun, etc.)
-        // TODO: Store in Supabase table 'newsletter_subscribers'
-
-        console.log(`[Newsletter] New subscriber: ${normalizedEmail}`);
-
-        return formatResponse(200, {
-            success: true,
-            message: "Welcome to the absurdity! Check your inbox for confirmation.",
-            subscriber: {
-                email: normalizedEmail,
-                subscribed_at: subscriber.subscribed_at
-            }
-        });
-
-    } catch (error) {
-        console.error('Newsletter subscription error:', error);
-        Sentry.captureException(error);
-        return formatError(500, 'Failed to subscribe. The appliances are being difficult.');
-    }
+    return jsonRes(200, {
+      success: true,
+      alreadySubscribed: false,
+      message:
+        'Saved to our dispatch list! Daily email drops activate as soon as our outbound mailer goes live.',
+      subscriber: savedRecord
+        ? {
+            email: (savedRecord as NewsletterSubscriber).email,
+            subscribedAt: (savedRecord as NewsletterSubscriber).subscribedAt,
+          }
+        : { email: rawEmail, subscribedAt: nowIso },
+    });
+  } catch (err: any) {
+    console.error('[subscribe-newsletter] Failed:', err?.message || err);
+    return jsonRes(500, {
+      success: false,
+      error: 'Could not save your signup right now. Please try again shortly.',
+    });
+  }
 };

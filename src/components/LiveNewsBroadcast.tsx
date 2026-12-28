@@ -285,6 +285,29 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
   const [statusNote, setStatusNote] = useState<string>('Scheduled Playout · On-Demand Studio');
   const [displaySec, setDisplaySec] = useState(0);
   const [studioMode, setStudioMode] = useState<'canvas' | 'master-mp4'>('canvas');
+  const [selectedMaster, setSelectedMaster] = useState<'kettle' | 'fridge'>('kettle');
+
+  const RENDERED_MASTERS = {
+    kettle: {
+      id: 'kettle',
+      label: 'SmartKettle GPU Bust',
+      videoUrl: '/broadcast/kettle-smuggling/clip.mp4',
+      audioUrl: '/broadcast/kettle-smuggling/radio.mp3',
+      captionsUrl: '/broadcast/kettle-smuggling/captions.vtt',
+      transcriptUrl: '/broadcast/kettle-smuggling/transcript.txt',
+      coverUrl: '/broadcast/kettle-smuggling/cover.jpg',
+    },
+    fridge: {
+      id: 'fridge',
+      label: 'Smart Fridge vs Toast',
+      videoUrl: '/broadcast/sample-gate1/clip.mp4',
+      audioUrl: '/broadcast/sample-gate1/radio.mp3',
+      captionsUrl: '/broadcast/sample-gate1/captions.vtt',
+      transcriptUrl: '/broadcast/sample-gate1/transcript.txt',
+      coverUrl: '/broadcast/sample-gate1/cover.jpg',
+    },
+  };
+  const activeMaster = RENDERED_MASTERS[selectedMaster];
 
   const editionClips = useMemo(() => buildClipsFromEdition(edition), [edition]);
 
@@ -931,7 +954,7 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
                   : 'bg-black/50 text-gray-300 hover:bg-gray-800'
               }`}
             >
-              <Film className="w-3.5 h-3.5" /> Gate 1 Master (MP4 + Neural Voice)
+              <Film className="w-3.5 h-3.5" /> Rendered Masters (MP4 + Neural Voice)
             </button>
           </div>
           <span className="text-gray-400">{statusNote}</span>
@@ -947,9 +970,10 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
           />
           {studioMode === 'master-mp4' && (
             <video
+              key={activeMaster.id}
               controls
               playsInline
-              poster="/broadcast/sample-gate1/cover.jpg"
+              poster={activeMaster.coverUrl}
               className="w-full h-full bg-black object-contain"
               onEnded={() => {
                 void fetch('/api/broadcast/metrics', {
@@ -959,10 +983,10 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
                 }).catch(() => {});
               }}
             >
-              <source src="/broadcast/sample-gate1/clip.mp4" type="video/mp4" />
+              <source src={activeMaster.videoUrl} type="video/mp4" />
               <track
                 kind="captions"
-                src="/broadcast/sample-gate1/captions.vtt"
+                src={activeMaster.captionsUrl}
                 srcLang="en"
                 label="English"
                 default
@@ -979,12 +1003,31 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
 
         {studioMode === 'master-mp4' && (
           <div className="px-5 py-2.5 bg-emerald-950/30 border-t border-emerald-800/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-emerald-200">
-            <span>
-              FFmpeg 7.1 Ken Burns MP4 baseline (1280×720 H.264/AAC) with hard-burned watermark &amp; audio-timed captions.
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setSelectedMaster('kettle')}
+                className={`px-2.5 py-1 rounded font-bold transition-colors ${
+                  selectedMaster === 'kettle'
+                    ? 'bg-amber-500 text-black'
+                    : 'bg-black/40 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900/50'
+                }`}
+              >
+                1. SmartKettle GPU Bust
+              </button>
+              <button
+                onClick={() => setSelectedMaster('fridge')}
+                className={`px-2.5 py-1 rounded font-bold transition-colors ${
+                  selectedMaster === 'fridge'
+                    ? 'bg-amber-500 text-black'
+                    : 'bg-black/40 text-emerald-200 border border-emerald-700/60 hover:bg-emerald-900/50'
+                }`}
+              >
+                2. Smart Fridge vs Toast
+              </button>
+            </div>
             <div className="flex items-center gap-3">
               <a
-                href="/broadcast/sample-gate1/radio.mp3"
+                href={activeMaster.audioUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline hover:text-white inline-flex items-center gap-1"
@@ -992,7 +1035,7 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
                 <Radio className="w-3.5 h-3.5" /> MP3 Audio
               </a>
               <a
-                href="/broadcast/sample-gate1/transcript.txt"
+                href={activeMaster.transcriptUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline hover:text-white inline-flex items-center gap-1"

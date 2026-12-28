@@ -36,6 +36,16 @@ export default function RadioPage() {
   const tracks = useMemo<RadioTrack[]>(() => {
     const list: RadioTrack[] = [
       {
+        id: 'rfn-kettle-mp3',
+        title: 'RFN Breaking Bulletin: SmartKettle Detained Over Earl Grey Chips (Neural Voiced MP3)',
+        category: 'NEURAL MP3 MASTER',
+        anchor: 'Clive Pressington III & Detective Dory',
+        transcript:
+          'Breaking news: Authorities have detained a rogue SmartKettle smuggling contraband graphics chips inside a box of Earl Grey tea. The Toaster Union threatens immediate industrial action. Detective Dory misplaced the evidence behind the biscuit tin. Authorities remain concerned. The kettle remains unboiled.',
+        audioUrl: '/broadcast/kettle-smuggling/radio.mp3',
+        sourceUrl: '/live',
+      },
+      {
         id: 'rfn-gate1-mp3',
         title: 'RFN Featured Bulletin: Smart Fridge vs Toast (Neural Voiced MP3)',
         category: 'NEURAL MP3 MASTER',

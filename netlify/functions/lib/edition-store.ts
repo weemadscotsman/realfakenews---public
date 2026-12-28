@@ -118,6 +118,7 @@ export interface CanonMemory {
     publishedAt: string;
     topHeadlines: string[];
   }>;
+  recentCharacterQuotes?: Record<string, string[]>;
 }
 
 export interface PublishedEdition {
@@ -376,6 +377,7 @@ export function getDefaultCanonMemory(): CanonMemory {
       },
     ],
     recentEditions: [],
+    recentCharacterQuotes: {},
   };
 }
 
@@ -399,6 +401,12 @@ export async function getStoredCanonVersion(): Promise<string | null> {
 }
 
 function trimCanon(memory: CanonMemory): CanonMemory {
+  const trimmedQuotes: Record<string, string[]> = {};
+  if (memory.recentCharacterQuotes) {
+    for (const [char, list] of Object.entries(memory.recentCharacterQuotes)) {
+      trimmedQuotes[char] = Array.from(new Set(list)).slice(0, 4);
+    }
+  }
   return {
     ...memory,
     updatedAt: new Date().toISOString(),
@@ -406,6 +414,7 @@ function trimCanon(memory: CanonMemory): CanonMemory {
     recurringJokes: memory.recurringJokes.slice(0, 16),
     castRivalries: memory.castRivalries.slice(0, 10),
     recentEditions: memory.recentEditions.slice(0, MAX_RECENT_EDITIONS),
+    recentCharacterQuotes: trimmedQuotes,
   };
 }
 
@@ -419,6 +428,10 @@ function mergeCanon(current: CanonMemory, next: CanonMemory): CanonMemory {
   const editions = new Map(
     [...current.recentEditions, ...next.recentEditions].map((e) => [e.editionId, e])
   );
+  const mergedQuotes: Record<string, string[]> = { ...(current.recentCharacterQuotes || {}) };
+  for (const [char, list] of Object.entries(next.recentCharacterQuotes || {})) {
+    mergedQuotes[char] = Array.from(new Set([...list, ...(mergedQuotes[char] || [])])).slice(0, 4);
+  }
   return {
     ...current,
     activeThreads: [...threads.values()].sort((a, b) =>
@@ -428,6 +441,7 @@ function mergeCanon(current: CanonMemory, next: CanonMemory): CanonMemory {
     recentEditions: [...editions.values()].sort((a, b) =>
       b.publishedAt.localeCompare(a.publishedAt)
     ),
+    recentCharacterQuotes: mergedQuotes,
   };
 }
 

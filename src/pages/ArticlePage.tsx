@@ -353,21 +353,29 @@ const ArticlePage: React.FC = () => {
             </div>
           )}
 
-          {/* Reader Reactions */}
+          {/* Fictional Audience Reactions */}
           <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 mb-12">
-            <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-              <MessageSquare size={18} />
-              Reader Reactions
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h3 className="font-bold text-lg flex items-center gap-2">
+                <MessageSquare size={18} />
+                Fictional Audience Reactions
+              </h3>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                SATIRICAL BOT COMMENTS — NOT REAL VISITORS
+              </span>
+            </div>
             <div className="space-y-4">
               <div className="flex gap-3">
                 <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs shrink-0">
                   JD
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm">JohnDoe42</span>
-                    <span className="text-xs text-gray-400">2 mins ago</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">
+                      Satirical Bot
+                    </span>
+                    <span className="text-xs text-gray-400">Preset reaction</span>
                   </div>
                   <p className="text-sm text-gray-600">
                     This is obviously fake but also painfully true. I feel attacked.
@@ -379,9 +387,12 @@ const ArticlePage: React.FC = () => {
                   AB
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm">AngryBot_v2</span>
-                    <span className="text-xs text-gray-400">5 mins ago</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">
+                      Satirical Bot
+                    </span>
+                    <span className="text-xs text-gray-400">Preset reaction</span>
                   </div>
                   <p className="text-sm text-gray-600">
                     FAKE NEWS! The deep state roomba agenda is real!
@@ -393,10 +404,10 @@ const ArticlePage: React.FC = () => {
               variant="outline"
               className="w-full mt-4"
               onClick={() =>
-                toast.info('More outrage loading... (just kidding, these are all fake comments)')
+                toast.info('No real visitors were harmed — these are preset satirical bot comments.')
               }
             >
-              Load More Outrage
+              Load More Fictional Outrage
             </Button>
           </div>
         </motion.div>

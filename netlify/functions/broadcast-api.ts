@@ -125,6 +125,30 @@ function buildPlaylist(
   const nowIso = edition?.publishedAt || new Date().toISOString();
   const items: BroadcastItem[] = [
     {
+      id: 'rfn-smartkettle-gpu-earl-grey',
+      kind: 'rendered-mp4',
+      title: 'SmartKettle Detained Over Earl Grey Chips',
+      category: 'RFN LIVE · Rendered MP4',
+      fictionLabel: FICTION_LABEL,
+      durationSec: 29.52,
+      anchor: 'Clive Pressington III & Detective Dory',
+      videoUrl: `${BASE_URL}/broadcast/kettle-smuggling/clip.mp4`,
+      audioUrl: `${BASE_URL}/broadcast/kettle-smuggling/radio.mp3`,
+      captionsUrl: `${BASE_URL}/broadcast/kettle-smuggling/captions.vtt`,
+      transcriptUrl: `${BASE_URL}/broadcast/kettle-smuggling/transcript.txt`,
+      coverUrl: `${BASE_URL}/broadcast/kettle-smuggling/cover.jpg`,
+      transcript:
+        'Authorities have detained a rogue SmartKettle smuggling contraband graphics chips inside a box of Earl Grey tea. The Toaster Union threatens industrial action. Authorities remain concerned. The kettle remains unboiled.',
+      sourceUrl: `${BASE_URL}/live`,
+      isRenderReady: true,
+      publishedAt: nowIso,
+      promotion: {
+        promoId: 'conspiracy-coloring-book',
+        name: 'My First Conspiracy Coloring Book',
+        clickUrl: `${BASE_URL}/.netlify/functions/promo-click?id=conspiracy-coloring-book&edition=live-tv&slot=kettle-bulletin`,
+      },
+    },
+    {
       id: GATE1_ID,
       kind: 'rendered-mp4',
       title: edition?.stories?.find((s) => s.section === 'resistance')?.headline || 'Smart Fridge vs Toast',

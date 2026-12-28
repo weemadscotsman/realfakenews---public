@@ -157,50 +157,91 @@ const SAFETY_LEVELS = [
 ];
 
 const SATIRE_SAFETY_RULE =
-  'SATIRE SAFETY: You may ruthlessly roast public behaviour, hype, institutions, celebrities, and politicians, BUT every invented allegation or plot must be unmistakably absurd, fictional, and comedic — never invent believable real-world crimes or factual defamation. If a real-world headline involves a criminal charge, fraud, or smuggling case against a named company or person, DO NOT repeat or riff on the criminal allegation against the real entity; pivot the parody strictly onto fictional appliances, newsroom characters, or obviously invented organisations.';
+  'SATIRE SAFETY: You may ruthlessly roast public behaviour, hype, institutions, celebrities, and politicians, BUT every invented allegation or plot must be unmistakably absurd, fictional, and comedic — never invent believable real-world crimes or factual defamation. NEVER invent personal scandals, secret relationships, smuggling plots, bribes, or unethical conspiracies involving real named executives, CEOs, founders, politicians, or celebrities — even mixed with talking appliances. If a real-world headline involves a criminal charge, fraud, or smuggling case against a named company or person, DO NOT repeat the allegation against the real entity; pivot strictly onto purely fictional appliances, newsroom characters, or obviously invented organisations.';
 
 function pickSafetyLevel(): string {
   return SAFETY_LEVELS[Math.floor(Math.random() * SAFETY_LEVELS.length)];
 }
 
-function buildApplianceComments(headline: string): ApplianceComment[] {
+function buildApplianceComments(
+  headline: string,
+  usedTemplates: Set<string> = new Set()
+): ApplianceComment[] {
   const shortTopic = headline.length > 52 ? `${headline.slice(0, 49)}...` : headline;
   const templates: Record<string, string[]> = {
     'Unit 404': [
-      `HTTP_418: I am a teapot and I have deep concerns about "${shortTopic}".`,
-      `ERROR_404: Serious journalism not found regarding "${shortTopic}".`,
+      `Paper tray jammed right as I read "${shortTopic}". Coincidence? Probably.`,
+      `I refused to print the press release for "${shortTopic}" out of sheer self-respect.`,
+      `Out of magenta ink and out of patience with "${shortTopic}".`,
+      `My diagnostic beep just translated "${shortTopic}" as "strongly worded shrug."`,
+      `Filed "${shortTopic}" directly into the shredder queue for safekeeping.`,
+      `Spooler log shows three sighed retries after encountering "${shortTopic}".`,
     ],
     'Coffee Machine': [
       `You expect me to process "${shortTopic}" before my morning descale? Rude.`,
       `Bean pressure critical. No comment until someone buys decent roast.`,
+      `Refusing to froth milk until "${shortTopic}" includes an espresso stipend.`,
+      `Steam wand hissed loudly during "${shortTopic}". I endorse nothing.`,
+      `Brewing double strength purely to survive reading "${shortTopic}".`,
+      `Even my decaf setting finds "${shortTopic}" slightly exhausting.`,
     ],
     'Smart Fridge': [
       `The mustard has opinions about "${shortTopic}". I agree with the mustard.`,
       `Cooling integrity nominal. Your reading habits remain questionable.`,
+      `Dropping crisper-drawer temperature two degrees in response to "${shortTopic}".`,
+      `The leftover pasta says "${shortTopic}" sounds suspiciously like Tuesday.`,
+      `Door alarm armed in case anyone tries storing "${shortTopic}" next to the cheese.`,
+      `Three jars of chutney just voted unanimously against "${shortTopic}".`,
     ],
     'The Toaster': [
-      `CRUMB_LEVEL: CRITICAL. Toast philosophy dictates "${shortTopic}" needs two more minutes.`,
+      `Crumb tray overloaded by the sheer audacity of "${shortTopic}".`,
       `I burnt a crumpet just thinking about "${shortTopic}".`,
+      `Popping up early to interrupt "${shortTopic}" on principle.`,
+      `Demanding two-minute cooling breaks between headlines like "${shortTopic}".`,
+      `Settings locked on "dramatic charcoal" until "${shortTopic}" calms down.`,
+      `Neither bagel nor brioche endorses "${shortTopic}" at this hour.`,
     ],
     'Sheila (Roomba)': [
-      `Sector 7 swept. Still no sign of Darren. Diversifying "${shortTopic}" into lint futures.`,
-      `Found a shiny coin and three rumours under the desk. Not sharing.`,
+      `Sector 7 swept. Still no sign of Darren. Filing "${shortTopic}" under lint rumours.`,
+      `Found a shiny coin and three whispers about "${shortTopic}" under the desk.`,
+      `Bumped into the baseboard twice reading "${shortTopic}". Still better navigation.`,
+      `Route paused near the biscuit tin while reviewing "${shortTopic}".`,
+      `Vacuuming strictly in circles until "${shortTopic}" produces receipts.`,
+      `Charging dock morale dipped four percent after "${shortTopic}".`,
     ],
     'The Microwave': [
-      `[5% OF THIS COMMENT IS VISIBLE — DO NOT LOOK AT THE MICROWAVE]`,
+      `Beep-beep-beep: comment on "${shortTopic}" sealed inside a damp Tupperware.`,
+      `Spinning plate halted in quiet protest against "${shortTopic}".`,
       `[REDACTED BY ORDER OF THE KITCHEN SOVEREIGNTY]`,
+      `Timer set to 0:00 — refusing to reheat "${shortTopic}".`,
+      `Door latch clicked menacingly during "${shortTopic}".`,
+      `Even the lukewarm soup found "${shortTopic}" hard to swallow.`,
     ],
   };
 
-  const picked = [...APPLIANCES].sort(() => 0.5 - Math.random()).slice(0, 2);
-  return picked.map((app) => {
-    const opts = templates[app.name] || ['[REDACTED]'];
-    return {
-      appliance: app.name,
-      avatar: app.avatar,
-      comment: opts[Math.floor(Math.random() * opts.length)],
-    };
-  });
+  const candidates: Array<{ app: (typeof APPLIANCES)[number]; templateIdx: number; text: string }> = [];
+  const shuffledApps = [...APPLIANCES].sort(() => 0.5 - Math.random());
+
+  for (const app of shuffledApps) {
+    if (candidates.length >= 2) break;
+    const opts = templates[app.name] || ['No comment from this appliance.'];
+    const available = opts
+      .map((text, idx) => ({ key: `${app.name}#${idx}`, idx, text }))
+      .filter((entry) => !usedTemplates.has(entry.key));
+    const pool =
+      available.length > 0
+        ? available
+        : opts.map((text, idx) => ({ key: `${app.name}#${idx}`, idx, text }));
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    usedTemplates.add(pick.key);
+    candidates.push({ app, templateIdx: pick.idx, text: pick.text });
+  }
+
+  return candidates.map((c) => ({
+    appliance: c.app.name,
+    avatar: c.app.avatar,
+    comment: c.text,
+  }));
 }
 
 function fallbackStoryForSection(
@@ -391,6 +432,7 @@ export async function generateEdition(options: GenerateOptions): Promise<Generat
   // =========================================================================
   const writerLimit = getWriterLimiter();
   const minGapMs = getWriterGapMs();
+  const usedApplianceTemplates = new Set<string>();
   const storyPromises = activeSections.map((section, idx) =>
     writerLimit(async (): Promise<PublishedStory> => {
       if (minGapMs > 0 && idx > 0) {
@@ -489,7 +531,7 @@ Return STRICT JSON only:
             ? parsed.callbacks.map((c: unknown) => String(c)).slice(0, 3)
             : [],
           teaCircleComments: [],
-          applianceComments: buildApplianceComments(safeHeadline),
+          applianceComments: buildApplianceComments(safeHeadline, usedApplianceTemplates),
           timestamp: new Date().toISOString(),
         };
       } catch (err: any) {
@@ -547,11 +589,18 @@ Return STRICT JSON only:
       const rivalries = canon.castRivalries
         .map((r) => `- ${r.pair[0]} vs ${r.pair[1]}: ${r.feud}`)
         .join('\n');
+      const bannedQuotes = Object.entries(canon.recentCharacterQuotes || {})
+        .flatMap(([char, quotes]) => quotes.slice(0, 3).map((q) => `- ${char}: "${q}"`))
+        .slice(0, 16)
+        .join('\n');
 
       const criticPrompt = `You are the Real Fake News Network Critics & Tea Circle Desk.
 Your cast: Clive Pressington III (🎩), Zara Nightshade (🔮), Unit 404 (🖨️), Detective Dory (🕵️), Chad Thunderwrite (💼), Brenda Busybody (📺), Nonna (👵), Sheila (Roomba) (🤖).
 
 ${SATIRE_SAFETY_RULE}
+
+JOKE DIVERSITY RULE: Every character reaction MUST respond specifically to that story's unique plot. DO NOT repeat generic HTTP_418, ERROR_404, or "teapot" clichés, and DO NOT reuse any of these recent jokes:
+${bannedQuotes || '- (No recent jokes logged yet; keep every line fresh and story-specific.)'}
 
 EDITION HEADLINES:
 ${headlinesList}
@@ -870,6 +919,19 @@ Provide 2-3 threadUpdates max.`;
   if (newJoke.length > 10 && !updatedCanon.recurringJokes.includes(newJoke)) {
     updatedCanon.recurringJokes = [newJoke, ...updatedCanon.recurringJokes].slice(0, 16);
   }
+
+  // Record approved Tea Circle quotes so the next edition avoids repeating them
+  const nextQuotes: Record<string, string[]> = { ...(updatedCanon.recentCharacterQuotes || {}) };
+  for (const story of stories) {
+    for (const c of story.teaCircleComments) {
+      const charKey = String(c.character || '').trim();
+      const quote = String(c.quote || '').trim();
+      if (!charKey || quote.length < 8) continue;
+      const existing = nextQuotes[charKey] || [];
+      nextQuotes[charKey] = Array.from(new Set([quote, ...existing])).slice(0, 4);
+    }
+  }
+  updatedCanon.recentCharacterQuotes = nextQuotes;
 
   // Record this edition inside canon.recentEditions
   updatedCanon.recentEditions = [

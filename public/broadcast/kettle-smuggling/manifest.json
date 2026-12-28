@@ -1,0 +1,75 @@
+{
+  "clipId": "rfn-smartkettle-gpu-earl-grey",
+  "editionId": "evening-2026-12-28",
+  "storyId": "fictional-smartkettle-earl-grey",
+  "fictionLabel": "SATIRICAL FICTION — AI GENERATED",
+  "headline": "SmartKettle Detained Over Earl Grey Chips",
+  "durationSec": 29.52,
+  "videoUrl": "/broadcast/kettle-smuggling/clip.mp4",
+  "audioUrl": "/broadcast/kettle-smuggling/radio.mp3",
+  "captionsUrl": "/broadcast/kettle-smuggling/captions.vtt",
+  "transcriptUrl": "/broadcast/kettle-smuggling/transcript.txt",
+  "coverUrl": "/broadcast/kettle-smuggling/cover.jpg",
+  "videoSizeBytes": 1246115,
+  "audioSizeBytes": 473590,
+  "speakers": [
+    {
+      "speaker": "Clive Pressington III",
+      "voiceId": "en-GB-RyanNeural",
+      "startSec": 0.4,
+      "endSec": 12.28,
+      "durationSec": 11.88
+    },
+    {
+      "speaker": "Detective Dory",
+      "voiceId": "en-GB-MaisieNeural",
+      "startSec": 12.5,
+      "endSec": 18.86,
+      "durationSec": 6.36
+    },
+    {
+      "speaker": "Clive Pressington III",
+      "voiceId": "en-GB-RyanNeural",
+      "startSec": 19.08,
+      "endSec": 28.87,
+      "durationSec": 9.79
+    }
+  ],
+  "promotion": {
+    "promoId": "conspiracy-coloring-book",
+    "name": "My First Conspiracy Coloring Book",
+    "pitch": "Color the SmartKettle Earl Grey chip saga while sipping tea in your panic room. Felt-tips at the ready.",
+    "clickUrl": "https://realfakenewz.netlify.app/.netlify/functions/promo-click?id=conspiracy-coloring-book&edition=live-tv&slot=kettle-bulletin"
+  },
+  "sourceLinks": [
+    "https://realfakenewz.netlify.app/live"
+  ],
+  "safetyReceipt": {
+    "receiptId": "sr-my7uffnn-147b2e6a",
+    "clipId": "rfn-smartkettle-gpu-earl-grey",
+    "status": "reviewed",
+    "flaggedIds": [],
+    "model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+    "notes": [],
+    "checkedAt": "2026-12-28T22:23:57.588Z"
+  },
+  "qc": {
+    "passed": true,
+    "file": "broadcast-16x9.mp4",
+    "sizeBytes": 1246115,
+    "durationSec": 29.52,
+    "hasH264Video": true,
+    "hasAacAudio": true,
+    "resolution": "1280x720",
+    "meanVolumeDb": -19.4,
+    "blackFramesCount": 0,
+    "notes": []
+  },
+  "providers": {
+    "script": "human-directed-fictional-script (zero real executives)",
+    "safety": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "voice": "edge-tts-neural",
+    "renderer": "ffmpeg 7.1 (libx264 + AAC + drawtext + subtitles)"
+  },
+  "renderedAt": "2026-12-28T22:23:57.588Z"
+}

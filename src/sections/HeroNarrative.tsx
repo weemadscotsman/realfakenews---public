@@ -68,7 +68,13 @@ export function HeroNarrative() {
           </div>
           {edition && (
             <span className="text-xs font-mono text-gray-500">
-              {new Date(edition.publishedAt).toLocaleString()}
+              Slot: {edition.id} · Published{' '}
+              {new Date(edition.publishedAt).toLocaleString('en-GB', {
+                dateStyle: 'short',
+                timeStyle: 'short',
+                timeZone: 'UTC',
+              })}{' '}
+              UTC
             </span>
           )}
         </div>

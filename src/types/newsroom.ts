@@ -48,6 +48,70 @@ export interface CastDebate {
   verdict: string;
 }
 
+export interface GitGossItem {
+  id: string;
+  bucket: 'eddie-repo' | 'trending-oss';
+  verifiedFact: {
+    repoFullName: string;
+    htmlUrl: string;
+    description: string;
+    language: string;
+    stars: number;
+    license: string;
+    pushedAt: string;
+    latestReleaseTag: string | null;
+    latestReleaseName: string | null;
+    latestReleaseUrl: string | null;
+    isVerifiedRelease: boolean;
+    activitySummary: string;
+  };
+  satire: {
+    headline: string;
+    roast: string;
+    anchor: string;
+    anchorAvatar: string;
+    castReactions: Array<{ character: string; avatar: string; line: string }>;
+    disclaimer: string;
+  };
+}
+
+export interface BroadcastBeat {
+  startSec: number;
+  endSec: number;
+  phase: 'BREAKING' | 'STORY' | 'CHAOS' | 'WRAP';
+  banner: string;
+  caption: string;
+  spoken: string;
+  visualMood: 'alert' | 'studio' | 'interrupt' | 'promo';
+}
+
+export interface LiveNewsClip {
+  id: string;
+  generatedAt: string;
+  durationSec: 20;
+  source: 'live-nim' | 'cached-nim' | 'edition-fallback';
+  category: string;
+  headline: string;
+  anchor: string;
+  anchorAvatar: string;
+  anchorRole: string;
+  voiceProfile: { lang: 'en-GB' | 'en-US'; pitch: number; rate: number };
+  beats: BroadcastBeat[];
+  castInterrupt: { character: string; avatar: string; line: string };
+  tickerLine: string;
+  promo: {
+    promoId: string;
+    name: string;
+    badge: string;
+    pitch: string;
+    ctaText: string;
+    clickUrl: string;
+    disclosure: string;
+  };
+  modelUsed: string;
+  safetyChecked: true;
+}
+
 export interface CanonThread {
   id: string;
   title: string;
@@ -100,6 +164,7 @@ export interface PublishedEdition {
   stories: PublishedStory[];
   castDebates: CastDebate[];
   sponsoredInterruptions: SponsoredBreak[];
+  gitGoss?: GitGossItem[];
   canonSnapshot: CanonThread[];
   isSeed?: boolean;
   stats: {

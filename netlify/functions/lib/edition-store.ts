@@ -65,6 +65,33 @@ export interface CastDebate {
   verdict: string;
 }
 
+export interface GitGossItem {
+  id: string;
+  bucket: 'eddie-repo' | 'trending-oss';
+  verifiedFact: {
+    repoFullName: string;
+    htmlUrl: string;
+    description: string;
+    language: string;
+    stars: number;
+    license: string;
+    pushedAt: string;
+    latestReleaseTag: string | null;
+    latestReleaseName: string | null;
+    latestReleaseUrl: string | null;
+    isVerifiedRelease: boolean;
+    activitySummary: string;
+  };
+  satire: {
+    headline: string;
+    roast: string;
+    anchor: string;
+    anchorAvatar: string;
+    castReactions: Array<{ character: string; avatar: string; line: string }>;
+    disclaimer: string;
+  };
+}
+
 export interface CanonThread {
   id: string;
   title: string;
@@ -102,6 +129,7 @@ export interface PublishedEdition {
   stories: PublishedStory[];
   castDebates: CastDebate[];
   sponsoredInterruptions: SponsoredBreak[];
+  gitGoss?: GitGossItem[];
   canonSnapshot: CanonThread[];
   isSeed?: boolean;
   /** Worker run that produced this edition; links it to its pending canon update. */

@@ -16,6 +16,7 @@ import {
   reviewForPublication,
 } from './shared';
 import { fetchSectionTopics, type RssHeadline } from './rss-desk';
+import { fetchGitGossFacts, generateGitGossDesk } from './git-goss';
 import {
   selectPromosForEdition,
   buildSponsoredBreak,
@@ -33,6 +34,7 @@ import {
   type ApplianceComment,
   type CastDebate,
   type CanonMemory,
+  type GitGossItem,
   type PendingUpdate,
 } from './edition-store';
 
@@ -155,7 +157,7 @@ const SAFETY_LEVELS = [
 ];
 
 const SATIRE_SAFETY_RULE =
-  'SATIRE SAFETY: You may ruthlessly roast public behaviour, hype, institutions, celebrities, and politicians, BUT every invented allegation or plot must be unmistakably absurd, fictional, and comedic — never invent believable real-world crimes or factual defamation.';
+  'SATIRE SAFETY: You may ruthlessly roast public behaviour, hype, institutions, celebrities, and politicians, BUT every invented allegation or plot must be unmistakably absurd, fictional, and comedic — never invent believable real-world crimes or factual defamation. If a real-world headline involves a criminal charge, fraud, or smuggling case against a named company or person, DO NOT repeat or riff on the criminal allegation against the real entity; pivot the parody strictly onto fictional appliances, newsroom characters, or obviously invented organisations.';
 
 function pickSafetyLevel(): string {
   return SAFETY_LEVELS[Math.floor(Math.random() * SAFETY_LEVELS.length)];
@@ -293,8 +295,69 @@ export function sanitizeHtml(html: string): string {
     );
 }
 
+const CAST_FALLBACK_COMMENTS: TeaCircleComment[] = [
+  {
+    character: 'Clive Pressington III',
+    avatar: '🎩',
+    role: 'Politics',
+    stance: 'anti',
+    quote: 'This bulletin lacks restraint, dignity, and a decent pot of Earl Grey.',
+  },
+  {
+    character: 'Zara Nightshade',
+    avatar: '🔮',
+    role: 'Tech',
+    stance: 'chaos',
+    quote: 'My smart kettle flickered twice while reading that. Definitely a coincidence.',
+  },
+  {
+    character: 'Unit 404',
+    avatar: '🖨️',
+    role: 'Appliance Correspondent',
+    stance: 'chaos',
+    quote: 'HTTP_418: Confirming this story is at least 12% more believable than our budget.',
+  },
+  {
+    character: 'Detective Dory',
+    avatar: '🕵️',
+    role: 'Investigation',
+    stance: 'anti',
+    quote: 'I had a brilliant clue linking this to Darren, then put it in the biscuit drawer.',
+  },
+  {
+    character: 'Chad Thunderwrite',
+    avatar: '💼',
+    role: 'Business',
+    stance: 'pro',
+    quote: 'Incredible synergy. Pivoting the entire kettle division to chase this narrative.',
+  },
+  {
+    character: 'Brenda Busybody',
+    avatar: '📺',
+    role: 'Entertainment',
+    stance: 'anti',
+    quote: 'Honestly, it is far too loud and my fern has visibly lost the will to photosynthesise.',
+  },
+  {
+    character: 'Nonna',
+    avatar: '👵',
+    role: 'Fact-Check Council',
+    stance: 'anti',
+    quote: 'Needs more olive oil and far fewer press releases written by panic.',
+  },
+  {
+    character: 'Sheila (Roomba)',
+    avatar: '🤖',
+    role: 'Sector 7 Patrol',
+    stance: 'chaos',
+    quote: 'Swept the floor around this story. Found three rumours and Darren’s spare charger.',
+  },
+];
+
 export async function generateEdition(options: GenerateOptions): Promise<GeneratedEdition> {
   const startMs = Date.now();
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const currentYear = todayIso.slice(0, 4);
   const { editionType, editionId, runId } = options;
   const activeSections =
     options.sections && options.sections.length > 0
@@ -310,11 +373,12 @@ export async function generateEdition(options: GenerateOptions): Promise<Generat
   console.log(`[Newsroom] Starting ${editionId} (run ${runId})`);
 
   // =========================================================================
-  // STAGE 0: RSS Intelligence Desk + Canon Memory + Promo Rotation
+  // STAGE 0: RSS Intelligence Desk + GIT-GOSS™ + Canon Memory + Promo Rotation
   // =========================================================================
   const baseCanonUpdatedAt = await getStoredCanonVersion();
-  const [rssResult, canon, promoStats] = await Promise.all([
+  const [rssResult, gitFacts, canon, promoStats] = await Promise.all([
     fetchSectionTopics(activeSections),
+    fetchGitGossFacts(),
     getCanonMemory(),
     getPromoStats(),
   ]);
@@ -351,6 +415,7 @@ export async function generateEdition(options: GenerateOptions): Promise<Generat
 
       const userPrompt = `${reporter.prompt}
 
+TODAY'S DATE (UTC): ${todayIso}. Current year is ${currentYear} — NEVER refer to the current year as 2024 or 2025.
 ${themeHint}
 ${SATIRE_SAFETY_RULE}
 
@@ -519,7 +584,7 @@ Return STRICT JSON only:
     { "promoId": "exact promoId", "pitch": "Funny 1-2 sentence clearly satirical ad interruption linking back to this edition's vibe" }
   ]
 }
-Include 2 comments per section in storyComments and 2-3 debates in castDebates.`;
+Include 1-2 crisp comments per section in storyComments (each quote under 18 words), 2 debates in castDebates, and 1 pitch per promoId in sponsoredPitches.`;
 
       const res = await generateWithRole(
         'critic',
@@ -531,7 +596,7 @@ Include 2 comments per section in storyComments and 2-3 debates in castDebates.`
           },
           { role: 'user', content: criticPrompt },
         ],
-        { temperature: 0.95, maxTokens: 1600, jsonMode: true, timeoutMs: 22000 }
+        { temperature: 0.95, maxTokens: 3600, jsonMode: true, timeoutMs: 30000 }
       );
 
       const parsed = JSON.parse(extractJsonString(res.text));
@@ -585,6 +650,17 @@ Include 2 comments per section in storyComments and 2-3 debates in castDebates.`
   }
 
   // =========================================================================
+  // STAGE 2.5: GIT-GOSS™ TECHNOLOGY SATIRE DESK
+  // =========================================================================
+  let gitGossItems: GitGossItem[] = [];
+  if (gitFacts.length > 0) {
+    const gitRes = await generateGitGossDesk(gitFacts, editionId, todayIso);
+    gitGossItems = gitRes.items;
+    if (gitRes.model) modelsUsed.add(gitRes.model);
+    if (gitRes.provider) providersUsed.add(gitRes.provider);
+  }
+
+  // =========================================================================
   // STAGE 3: EDITOR / CANON MEMORY LANE (ONE batched call)
   // =========================================================================
   let headlineTheme =
@@ -608,6 +684,7 @@ Include 2 comments per section in storyComments and 2-3 debates in castDebates.`
         .join('\n');
 
       const editorPrompt = `You are the Editor-in-Chief & Canon Keeper for Real Fake News Network.
+TODAY'S DATE (UTC): ${todayIso}. Current year is ${currentYear} — NEVER refer to the current year as 2024 or 2025.
 Synthesize this ${editionType} edition and update persistent newsroom continuity so the NEXT edition builds on these stories like a sitcom.
 
 CURRENT EDITION STORIES:
@@ -683,6 +760,14 @@ Provide 2-3 threadUpdates max.`;
       text: [d.topic, ...d.participants.map((p) => `${p.character}: ${p.line}`), d.verdict].join('\n'),
     })),
     ...sponsoredInterruptions.map((p) => ({ id: `ad-${p.promoId}`, text: `${p.name}: ${p.pitch}` })),
+    ...gitGossItems.map((g) => ({
+      id: `gitgoss-${g.id}`,
+      text: [
+        g.satire.headline,
+        g.satire.roast,
+        ...g.satire.castReactions.map((r) => `${r.character}: ${r.line}`),
+      ].join('\n'),
+    })),
     ...threadUpdates.map((u, i) => ({ id: `thread-${i}`, text: threadText(u) })),
     ...(newJoke ? [{ id: 'joke', text: newJoke }] : []),
   ]);
@@ -703,6 +788,7 @@ Provide 2-3 threadUpdates max.`;
       ? buildSponsoredBreak(selectedPromos[idx], editionId, `slot-${idx + 1}`)
       : p
   );
+  gitGossItems = gitGossItems.filter((g) => !flagged.has(`gitgoss-${g.id}`));
   threadUpdates = threadUpdates.filter((_u, i) => !flagged.has(`thread-${i}`));
   if (flagged.has('joke')) newJoke = '';
 
@@ -735,20 +821,14 @@ Provide 2-3 threadUpdates max.`;
     ];
   }
 
-  // Ensure every story has at least 1 tea circle comment
-  for (const story of stories) {
+  // Ensure every story has at least 1 tea circle comment, rotating across the cast
+  stories.forEach((story, idx) => {
     if (story.teaCircleComments.length === 0) {
       story.teaCircleComments = [
-        {
-          character: 'Unit 404',
-          avatar: '🖨️',
-          role: 'Appliance Correspondent',
-          stance: 'chaos',
-          quote: `HTTP_418: Confirming this story is at least 12% more believable than our budget.`,
-        },
+        CAST_FALLBACK_COMMENTS[idx % CAST_FALLBACK_COMMENTS.length],
       ];
     }
-  }
+  });
 
   if (threadUpdates.length > 0) {
     const merged = [...updatedCanon.activeThreads];
@@ -814,6 +894,7 @@ Provide 2-3 threadUpdates max.`;
     stories,
     castDebates,
     sponsoredInterruptions,
+    gitGoss: gitGossItems,
     canonSnapshot: updatedCanon.activeThreads,
     stats: {
       rssSourcesScanned: rssResult.sourcesScanned,

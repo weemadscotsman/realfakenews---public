@@ -11,6 +11,8 @@ const Navigation = () => {
   const location = useLocation();
 
   const navItems = [
+    { label: 'LIVE TV 📺', href: '/tv', isRoute: true },
+    { label: 'GIT-GOSS 💻', href: '/git-goss', isRoute: true },
     { label: 'Timeline', href: '/timeline', isRoute: true },
     { label: 'Archives', href: '/archives', isRoute: true },
     { label: 'Politics', href: '/politics', isRoute: true },

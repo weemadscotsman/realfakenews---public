@@ -1,17 +1,40 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle, ShieldCheck, Database, Cpu } from 'lucide-react';
 
 interface ApiStatus {
-  deepseek: {
+  activeProvider?: string;
+  nvidiaNim?: {
     configured: boolean;
-    keyPrefix: string;
+    valid: boolean;
+    keysPooledCount: number;
+    modelsCount: number | null;
     status: string;
-    test?: string;
-    models?: string[];
   };
-  supabase: {
+  safetyGuard?: {
+    enabled: boolean;
+    model: string;
+  };
+  storage?: {
+    backend: 'netlify-blobs' | 'local-fallback' | 'unavailable';
+    supabaseMirror: boolean;
+  };
+  promos?: {
+    activeCount: number;
+    placeholderUrlsCount: number;
+  };
+  latestEdition?: {
+    id: string;
+    editionType: string;
+    publishedAt: string;
+    storiesCount: number;
+    providerUsed: string;
+  } | null;
+  deepseek?: {
     configured: boolean;
-    url: string;
+    status: string;
+  };
+  supabase?: {
+    configured: boolean;
     status: string;
   };
   timestamp: string;
@@ -21,36 +44,34 @@ export function ApiStatusCheck() {
   const [status, setStatus] = useState<ApiStatus | null>(null);
   const [loading, setLoading] = useState(true);
 
-
   useEffect(() => {
     fetch('/.netlify/functions/check-api-status')
-      .then(async res => {
-        // Check if response is JSON
+      .then(async (res) => {
         const contentType = res.headers.get('content-type');
         if (!contentType?.includes('application/json')) {
-          // Not JSON - probably HTML error page
           throw new Error('API endpoint not available');
         }
         return res.json();
       })
-      .then(data => {
+      .then((data) => {
         setStatus(data);
         setLoading(false);
       })
       .catch(() => {
-        // Silently fail - show local mode status
         setStatus({
-          deepseek: {
-            configured: true,
-            keyPrefix: 'sk-****',
-            status: '✅ LOCAL MODE'
-          },
-          supabase: {
+          activeProvider: 'local',
+          nvidiaNim: {
             configured: false,
-            url: 'NOT SET',
-            status: '❌ OFFLINE'
+            valid: false,
+            keysPooledCount: 0,
+            modelsCount: null,
+            status: 'LOCAL DEV (functions offline)',
           },
-          timestamp: new Date().toISOString()
+          storage: {
+            backend: 'local-fallback',
+            supabaseMirror: false,
+          },
+          timestamp: new Date().toISOString(),
         });
         setLoading(false);
       });
@@ -59,82 +80,101 @@ export function ApiStatusCheck() {
   if (loading) {
     return (
       <div className="bg-gray-900 border border-gray-700 rounded-lg p-4 text-gray-400 text-sm">
-        Checking API status...
+        Checking newsroom systems...
       </div>
     );
   }
 
-  // No status yet - shouldn't happen but handle gracefully
   if (!status) {
-    return (
-      <div className="bg-green-900/20 border border-green-700 rounded-lg p-4 text-sm">
-        <div className="flex items-center gap-2 font-bold">
-          <CheckCircle className="w-5 h-5 text-green-400" />
-          <span className="text-green-400">Running in Local Mode</span>
-        </div>
-        <p className="mt-2 text-xs text-gray-400">
-          DeepSeek API configured. Netlify functions unavailable in dev.
-        </p>
-      </div>
-    );
+    return null;
   }
 
-  const allGood = status.deepseek.configured;
+  const nimOk = Boolean(status.nvidiaNim?.configured && status.nvidiaNim?.valid);
+  const storageBackend = status.storage?.backend || 'unavailable';
+  const storageLabel =
+    storageBackend === 'netlify-blobs'
+      ? 'NETLIFY BLOBS (durable)'
+      : storageBackend === 'local-fallback'
+        ? 'LOCAL FALLBACK'
+        : 'UNAVAILABLE';
+  const storageOk = storageBackend !== 'unavailable';
+  const allGood = nimOk && storageOk;
 
   return (
-    <div className={`border rounded-lg p-4 text-sm ${allGood ? 'bg-green-900/20 border-green-700' : 'bg-yellow-900/20 border-yellow-700'}`}>
+    <div
+      className={`border rounded-lg p-4 text-sm ${
+        allGood ? 'bg-green-900/20 border-green-700' : 'bg-yellow-900/20 border-yellow-700'
+      }`}
+    >
       <div className="flex items-center gap-2 mb-3 font-bold">
         {allGood ? (
           <>
             <CheckCircle className="w-5 h-5 text-green-400" />
-            <span className="text-green-400">All Systems Operational</span>
+            <span className="text-green-400">Newsroom Systems Online</span>
           </>
         ) : (
           <>
             <AlertCircle className="w-5 h-5 text-yellow-400" />
-            <span className="text-yellow-400">Configuration Issues Detected</span>
+            <span className="text-yellow-400">Newsroom Status Check</span>
           </>
         )}
       </div>
 
-      <div className="space-y-2 font-mono">
-        {/* DeepSeek Status */}
-        <div className="flex items-center justify-between">
-          <span className="text-gray-400">DeepSeek AI:</span>
-          <span className={status.deepseek.configured ? 'text-green-400' : 'text-red-400'}>
-            {status.deepseek.status}
+      <div className="space-y-2 font-mono text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-gray-400 inline-flex items-center gap-1.5">
+            <Cpu className="w-3.5 h-3.5" /> NVIDIA NIM:
+          </span>
+          <span className={nimOk ? 'text-green-400 font-bold' : 'text-yellow-400'}>
+            {nimOk
+              ? `ONLINE (${status.nvidiaNim?.keysPooledCount ?? 0} keys • ${status.nvidiaNim?.modelsCount ?? '?'} models)`
+              : status.nvidiaNim?.status || 'NOT CONFIGURED'}
           </span>
         </div>
-        {status.deepseek.configured && (
-          <>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-500">Key:</span>
-              <span className="text-gray-400">{status.deepseek.keyPrefix}</span>
-            </div>
-            {status.deepseek.test && (
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-500">Test:</span>
-                <span className={status.deepseek.test.includes('✅') ? 'text-green-400' : 'text-red-400'}>
-                  {status.deepseek.test}
-                </span>
-              </div>
-            )}
-            {status.deepseek.models && (
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-500">Models:</span>
-                <span className="text-gray-400">{status.deepseek.models.join(', ')}</span>
-              </div>
-            )}
-          </>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-gray-400 inline-flex items-center gap-1.5">
+            <Database className="w-3.5 h-3.5" /> Storage:
+          </span>
+          <span
+            className={
+              storageBackend === 'netlify-blobs'
+                ? 'text-green-400 font-bold'
+                : storageBackend === 'local-fallback'
+                  ? 'text-yellow-400'
+                  : 'text-red-400 font-bold'
+            }
+          >
+            {storageLabel}
+          </span>
+        </div>
+
+        {status.safetyGuard && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-gray-400 inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" /> Safety Gate:
+            </span>
+            <span className={status.safetyGuard.enabled ? 'text-green-400 font-bold' : 'text-red-400'}>
+              {status.safetyGuard.enabled ? 'FAIL-CLOSED (ACTIVE)' : 'DISABLED'}
+            </span>
+          </div>
         )}
 
-        {/* Supabase Status */}
-        <div className="flex items-center justify-between">
-          <span className="text-gray-400">Supabase DB:</span>
-          <span className={status.supabase.configured ? 'text-green-400' : 'text-yellow-400'}>
-            {status.supabase.status}
-          </span>
-        </div>
+        {status.promos && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-gray-400">PURP Promos:</span>
+            <span className="text-gray-200">{status.promos.activeCount} verified links</span>
+          </div>
+        )}
+
+        {status.latestEdition && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-gray-400">Latest Edition:</span>
+            <span className="text-gray-200 truncate">
+              {status.latestEdition.id} ({status.latestEdition.storiesCount} stories)
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="mt-3 text-xs text-gray-500">

@@ -1,71 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { generateDailyNews } from '@/lib/content-engine';
+import { useNewsroom } from '@/context/NewsroomContext';
 
-const FALLBACK_HEADLINES = [
-  "BREAKING: Local Man Discovers He's Been Reading Fake News This Whole Time—Sources Say 'We Told You So'",
-  "EXCLUSIVE: Scientists Confirm Breathing Air Linked to Staying Alive—More Studies Needed",
-  "URGENT: Politician Caught Telling Truth—Nation Shocked, Investigation Launched",
-  "ALERT: Area Woman's Opinion Suddenly Becomes Fact After Posting on Social Media",
-  "DEVELOPING: Study Finds 100% of People Who Drink Water Eventually Die—Should You Be Worried?",
-  "BREAKING: Time Traveler from 2025 Arrives, Disappointed by Lack of Flying Cars",
-  "EXCLUSIVE: Cat Declares Itself Supreme Ruler of Household—Dog Too Tired to Object",
-  "URGENT: Man Who Said 'I'll Do It Tomorrow' Still Hasn't Done It—Family Concerned",
-];
+interface TickerItem {
+  label: string;
+  to: string;
+}
 
-const TRENDING_TOPICS = [
-  'technology', 'politics', 'celebrity gossip', 'social media',
-  'AI takeover', 'crypto', 'climate', 'sports drama',
-  'human tragedy',
+const FALLBACK_HEADLINES: TickerItem[] = [
+  {
+    label: "BREAKING: Local Man Discovers He's Been Reading Fake News This Whole Time — Sources Say 'We Told You So'",
+    to: '/tv',
+  },
+  {
+    label: 'EXCLUSIVE: Scientists Confirm Breathing Air Linked to Staying Alive — More Studies Needed',
+    to: '/tv',
+  },
+  {
+    label: 'ALERT: Smart Fridge Union Demands Longer Breaks and Respect for the Mustard',
+    to: '/tv',
+  },
+  {
+    label: 'GIT-GOSS: Developer Pushes 47 Commits, Describes Release As Just A Wee Fix',
+    to: '/git-goss',
+  },
 ];
 
 const BreakingNewsBar = () => {
-  const [headlines, setHeadlines] = useState<string[]>(FALLBACK_HEADLINES);
+  const { edition, stories } = useNewsroom();
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isAiGenerated, setIsAiGenerated] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // Fetch AI-generated headlines on mount
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchHeadlines = async () => {
-      try {
-        // 1. Fetch live raw news for topics
-        const res = await fetch('/.netlify/functions/fetch-live-news?mode=raw');
-        const data = await res.json();
-        const liveTopics = (data.news || []).map((n: { title: string }) => n.title);
-
-        const topics = liveTopics.length > 0 ? liveTopics.slice(0, 4) : TRENDING_TOPICS.slice(0, 4);
-        const articles = await generateDailyNews(topics);
-
-        if (!cancelled && articles.length > 0) {
-          const aiHeadlines = articles.map((a) => `${a.category.toUpperCase()}: ${a.headline}`);
-          setHeadlines(aiHeadlines);
-          setIsAiGenerated(true);
-        }
-      } catch {
-        // Keep fallback headlines
+  const items = useMemo<TickerItem[]>(() => {
+    const liveItems: TickerItem[] = [];
+    for (const s of stories) {
+      if (s.headline && s.slug) {
+        liveItems.push({
+          label: `${(s.category || s.section || 'NEWS').toUpperCase()}: ${s.headline}`,
+          to: `/article/${s.slug}`,
+        });
       }
-    };
+    }
+    if (Array.isArray(edition?.gitGoss)) {
+      for (const g of edition.gitGoss) {
+        if (g?.satire?.headline) {
+          liveItems.push({
+            label: `GIT-GOSS: ${g.satire.headline}`,
+            to: '/git-goss',
+          });
+        }
+      }
+    }
+    return liveItems.length > 0 ? liveItems : FALLBACK_HEADLINES;
+  }, [edition, stories]);
 
-    fetchHeadlines();
-    return () => { cancelled = true; };
-  }, []);
+  const isNimLive = Boolean(
+    stories.length > 0 && edition && !edition.isSeed && edition.id !== 'offline-edition'
+  );
 
-  // Rotate headlines every 8 seconds (slower for reading/listening)
   useEffect(() => {
-    if (isSpeaking) return; // Don't auto-rotate while speaking
+    if (currentIndex >= items.length) {
+      setCurrentIndex(0);
+    }
+  }, [items.length, currentIndex]);
 
+  useEffect(() => {
+    if (isSpeaking) return;
     const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % headlines.length);
+      setCurrentIndex((prev) => (prev + 1) % items.length);
     }, 8000);
     return () => clearInterval(interval);
-  }, [headlines.length, isSpeaking]); // Add isSpeaking dependency
+  }, [items.length, isSpeaking]);
+
+  const activeItem = items[currentIndex] || items[0];
 
   const speakHeadline = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (window.speechSynthesis.speaking) {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
@@ -73,40 +85,27 @@ const BreakingNewsBar = () => {
     }
 
     setIsSpeaking(true);
-    const text = headlines[currentIndex];
-    const utterance = new SpeechSynthesisUtterance(text);
-
-    // Hardened Voice Selection Logic
+    const utterance = new SpeechSynthesisUtterance(activeItem.label);
     const voices = window.speechSynthesis.getVoices();
 
-    // Priority 1: British Female (The classic "Satirical AI" voice)
-    let selectedVoice = voices.find(v =>
-      (v.lang.startsWith('en-GB')) &&
-      (v.name.includes('Female') || v.name.includes('Hazel') || v.name.includes('Serena'))
+    let selectedVoice = voices.find(
+      (v) =>
+        v.lang.startsWith('en-GB') &&
+        (v.name.includes('Female') || v.name.includes('Hazel') || v.name.includes('Serena'))
     );
-
-    // Priority 2: Any British voice
+    if (!selectedVoice) selectedVoice = voices.find((v) => v.lang.startsWith('en-GB'));
     if (!selectedVoice) {
-      selectedVoice = voices.find(v => v.lang.startsWith('en-GB'));
-    }
-
-    // Priority 3: Any English Female voice
-    if (!selectedVoice) {
-      selectedVoice = voices.find(v =>
-        v.lang.startsWith('en') &&
-        (v.name.includes('Female') || v.name.includes('Zira') || v.name.includes('Samantha'))
+      selectedVoice = voices.find(
+        (v) =>
+          v.lang.startsWith('en') &&
+          (v.name.includes('Female') || v.name.includes('Zira') || v.name.includes('Samantha'))
       );
     }
-
-    // Priority 4: System default
-    if (!selectedVoice) {
-      selectedVoice = voices[0];
-    }
+    if (!selectedVoice) selectedVoice = voices[0];
 
     if (selectedVoice) utterance.voice = selectedVoice;
     utterance.pitch = 1.0;
-    utterance.rate = 0.9; // Slightly slower for that "authoritative" news tone
-
+    utterance.rate = 0.92;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
 
@@ -119,7 +118,9 @@ const BreakingNewsBar = () => {
         <div className="flex items-center gap-3">
           <motion.button
             onClick={speakHeadline}
-            className={`p-1 rounded hover:bg-white/10 transition-colors ${isSpeaking ? 'text-red-500 animate-pulse' : 'text-gray-400'}`}
+            className={`p-1 rounded hover:bg-white/10 transition-colors ${
+              isSpeaking ? 'text-red-500 animate-pulse' : 'text-gray-400'
+            }`}
             title="Read Aloud (British Narrator)"
             whileTap={{ scale: 0.9 }}
           >
@@ -137,7 +138,7 @@ const BreakingNewsBar = () => {
           <div className="overflow-hidden flex-1 relative h-5">
             <AnimatePresence mode="wait">
               <motion.div
-                key={currentIndex}
+                key={`${currentIndex}-${activeItem.to}`}
                 className="absolute inset-0"
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
@@ -145,22 +146,21 @@ const BreakingNewsBar = () => {
                 transition={{ duration: 0.4, ease: 'easeInOut' }}
               >
                 <Link
-                  to={`/article/${encodeURIComponent(headlines[currentIndex])}`}
+                  to={activeItem.to}
                   className="text-sm truncate hover:text-red-400 transition-colors block font-mono tracking-tight"
                 >
-                  {headlines[currentIndex]}
+                  {activeItem.label}
                 </Link>
               </motion.div>
             </AnimatePresence>
           </div>
-          {isAiGenerated && (
+          {isNimLive && (
             <motion.span
-              className="text-[10px] text-gray-600 uppercase tracking-wider shrink-0 hidden sm:block"
+              className="text-[10px] text-green-400 font-mono font-bold uppercase tracking-wider shrink-0 hidden sm:block px-1.5 py-0.5 rounded bg-green-950/60 border border-green-800/60"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 1 }}
             >
-              AI Live
+              NIM LIVE
             </motion.span>
           )}
         </div>

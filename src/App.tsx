@@ -8,6 +8,8 @@ import { Toaster } from 'sonner';
 import Home from '@/pages/Home';
 import ArticlePage from '@/pages/ArticlePage';
 import TechPage from '@/pages/TechPage';
+import GitGossPage from '@/pages/GitGossPage';
+import LiveTvPage from '@/pages/LiveTvPage';
 import DoomsdayPage from '@/pages/DoomsdayPage';
 import Timeline from '@/pages/Timeline';
 
@@ -104,6 +106,8 @@ function App() {
                 <Route path="/politics" element={<PoliticsPage />} />
                 <Route path="/science" element={<SciencePage />} />
                 <Route path="/tech" element={<TechPage />} />
+                <Route path="/git-goss" element={<GitGossPage />} />
+                <Route path="/tv" element={<LiveTvPage />} />
                 <Route path="/entertainment" element={<EntertainmentPage />} />
                 <Route path="/sports" element={<SportsPage />} />
                 <Route path="/conspiracy" element={<ConspiracyPage />} />

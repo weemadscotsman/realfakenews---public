@@ -2,6 +2,8 @@ import { Fragment, useState } from 'react';
 import { FreakyFourTakeover } from '@/sections/FreakyFourTakeover';
 import { Goopeining } from '@/sections/Goopeining';
 import { HeroNarrative } from '@/sections/HeroNarrative';
+import { LiveNewsBroadcast } from '@/components/LiveNewsBroadcast';
+import { GitGossDesk } from '@/components/GitGossDesk';
 import { SectionStorySpread } from '@/sections/SectionStorySpread';
 import { SponsoredInterruption } from '@/components/SponsoredInterruption';
 import { NewsroomTeaCircle } from '@/components/NewsroomTeaCircle';
@@ -170,8 +172,14 @@ function Home() {
       {/* HERO - Lead story from published edition */}
       <HeroNarrative />
 
+      {/* LIVE 24/7 20-SECOND VIDEO BROADCAST STUDIO */}
+      <LiveNewsBroadcast />
+
       {/* NEWSROOM TEA CIRCLE - Cast debates & ongoing canon continuity */}
       <NewsroomTeaCircle />
+
+      {/* GIT-GOSS™ - Verified GitHub receipts vs satirical roasts */}
+      <GitGossDesk />
 
       {/* SLOP MACHINE - Interactive slot machine */}
       <SlopMachine />

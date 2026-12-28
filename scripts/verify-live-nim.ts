@@ -31,6 +31,14 @@ const { edition } = await generateEdition({
   editionType: 'morning',
 });
 console.log(`\n${edition.headlineTheme}\n${edition.editionSummary}\n`);
-for (const s of edition.stories) console.log(`[${s.section}] ${s.headline}\n   real story: ${s.originalHeadline}`);
+for (const s of edition.stories) {
+  const firstComment = s.teaCircleComments[0] ? `${s.teaCircleComments[0].character}: ${s.teaCircleComments[0].quote}` : '(none)';
+  console.log(`[${s.section}] ${s.headline}\n   real story: ${s.originalHeadline}\n   cross-talk: ${firstComment}`);
+}
+console.log(`\nGIT-GOSS items: ${edition.gitGoss?.length || 0}`);
+for (const g of edition.gitGoss || []) {
+  console.log(`  [${g.bucket}] ${g.verifiedFact.repoFullName} (release=${g.verifiedFact.isVerifiedRelease}): ${g.satire.headline}`);
+}
 console.log('\nSafety:', edition.stats.safetyGate, `\nTook ${Math.round(edition.stats.durationMs / 1000)}s`);
 console.log('\nLIVE CHECK PASSED. Nothing was published.');
+process.exit(0);

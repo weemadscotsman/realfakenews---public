@@ -48,7 +48,7 @@ if (process.argv[2] === '--call') {
 }
 
 // ---------------------------------------------------------------- fake AI
-type Safety = 'ok' | 'http500' | 'garbage' | 'missing' | 'stringy' | 'flag-politics' | 'flag-extras' | 'flag-most';
+type Safety = 'ok' | 'http500' | 'garbage' | 'missing' | 'stringy' | 'flag-politics' | 'flag-extras' | 'flag-most' | 'flag-clip';
 let safety: Safety = 'ok';
 let writersBroken = false;
 let writerDelayMs = 40;
@@ -81,9 +81,51 @@ const ai = http.createServer(async (req, res) => {
     if (safety === 'stringy') return reply({ results: items.map((i) => ({ id: i.id, safe: 'true' })) });
     const bad = (id: string) =>
       (safety === 'flag-politics' && id === 'politics') ||
-      (safety === 'flag-extras' && /^(edition-theme|comments-|ad-|thread-|joke|.*-debate-)/.test(id)) ||
-      (safety === 'flag-most' && !['breaking', 'tech'].includes(id));
+      (safety === 'flag-extras' && /^(edition-theme|comments-|ad-|thread-|joke|.*-debate-|gitgoss-)/.test(id)) ||
+      (safety === 'flag-most' && !['breaking', 'tech'].includes(id)) ||
+      (safety === 'flag-clip' && id === 'live-clip');
     return reply({ results: items.map((i) => ({ id: i.id, safe: !bad(i.id), reason: 'test' })) });
+  }
+  if (system.includes('GIT-GOSS technology satire desk')) {
+    return reply({
+      roasts: [
+        {
+          id: 'eddie-repo-weemadscotsman-demo-repo',
+          headline: 'GITGOSS-MARK demo headline',
+          roast: 'GITGOSS-MARK roast line that stays strictly satirical.',
+          anchor: 'Unit 404',
+          anchorAvatar: '🖨️',
+          castReactions: [
+            { character: 'Zara Nightshade', avatar: '🔮', line: 'GITGOSS-MARK reaction one.' },
+            { character: 'Sheila (Roomba)', avatar: '🤖', line: 'GITGOSS-MARK reaction two.' },
+          ],
+        },
+        {
+          id: 'eddie-repo-weemadscotsman-bad-repo',
+          headline: 'GITGOSS-MARK bad headline',
+          roast: 'GITGOSS-MARK bad roast.',
+          anchor: 'Chad Thunderwrite',
+          anchorAvatar: '💼',
+          castReactions: [],
+        },
+      ],
+    });
+  }
+  if (system.includes('20-second satirical TV news broadcast clip')) {
+    calls.writer++;
+    return reply({
+      category: 'Breaking',
+      headline: 'CLIP-MARK Kettle Refuses Overtime',
+      beats: [
+        { banner: 'BREAKING NOW', caption: 'CLIP-MARK beat 1', spoken: 'Breaking kettle news.' },
+        { banner: 'LIVE DETAIL', caption: 'CLIP-MARK beat 2', spoken: 'Unions demand biscuits.' },
+        { banner: 'STUDIO INTERRUPT', caption: 'CLIP-MARK beat 3', spoken: 'Sheila disagrees loudly.' },
+        { banner: 'SPONSORED BREAK', caption: 'CLIP-MARK ad beat 4', spoken: 'Sponsored by PURP TV.' },
+      ],
+      castInterrupt: { character: 'Sheila (Roomba)', avatar: '🤖', line: 'CLIP-MARK interrupt!' },
+      tickerLine: 'CLIP-MARK TICKER LINE',
+      promoPitch: 'CLIP-MARK clearly labelled ad pitch.',
+    });
   }
   if (system.includes('satirical news for Real Fake News')) {
     calls.writer++;
@@ -185,6 +227,8 @@ async function call(fn: string, opt: { qs?: string; method?: string; body?: unkn
       NVIDIA_NIM_API_KEY: 'fake-key-for-tests',
       NEWSROOM_ADMIN_SECRET: SECRET,
       NEWSROOM_MIN_GAP_MS: '0',
+      NEWSROOM_DISABLE_GITHUB: '1',
+      CLIP_COOLDOWN_MS: '0',
       ...opt.env,
     },
   });
@@ -365,6 +409,94 @@ await test('storage missing on a deployed site is an error, not a silent local w
   assert.ok((await call('newsroom-morning', { env })).threw);
   assert.equal((await call('get-latest-edition', { env })).status, 500);
   assert.equal((await call('check-api-status', { env })).json.storage.backend, 'unavailable');
+});
+
+await test('GIT-GOSS facts keep verified metadata intact and drop safety-flagged roasts', async () => {
+  const mockFacts = JSON.stringify([
+    {
+      id: 'eddie-repo-weemadscotsman-demo-repo',
+      bucket: 'eddie-repo',
+      verifiedFact: {
+        repoFullName: 'weemadscotsman/demo-repo',
+        htmlUrl: 'https://github.com/weemadscotsman/demo-repo',
+        description: 'Demo public repository',
+        language: 'TypeScript',
+        stars: 42,
+        license: 'MIT',
+        pushedAt: `${today}T10:00:00Z`,
+        latestReleaseTag: 'v1.2.3',
+        latestReleaseName: 'Demo Release',
+        latestReleaseUrl: 'https://github.com/weemadscotsman/demo-repo/releases/tag/v1.2.3',
+        isVerifiedRelease: true,
+        activitySummary: `Verified Release v1.2.3 (Demo Release) · pushed ${today}`,
+      },
+    },
+  ]);
+  const env = { NEWSROOM_DISABLE_GITHUB: '0', NEWSROOM_MOCK_GIT_GOSS_JSON: mockFacts };
+  await call('newsroom-morning');
+  await work(env);
+  const ed = await read('latest-edition');
+  assert.equal(ed.gitGoss.length, 1);
+  assert.equal(ed.gitGoss[0].verifiedFact.htmlUrl, 'https://github.com/weemadscotsman/demo-repo');
+  assert.equal(ed.gitGoss[0].verifiedFact.isVerifiedRelease, true);
+  assert.ok(reviewedText.includes('GITGOSS-MARK'), 'GIT-GOSS satire never reached safety review');
+
+  // Now flag all extras (including gitgoss-*) and verify nothing leaks
+  safety = 'flag-extras';
+  await call('newsroom-evening');
+  await work(env);
+  const ev = await read('latest-edition');
+  assert.equal(ev.gitGoss.length, 0);
+  assert.ok(!/GITGOSS-MARK/.test(JSON.stringify(ev)));
+});
+
+await test('generate-clip returns 20s 4-beat live-nim clip and caches into Blobs pool', async () => {
+  const res = await call('generate-clip', {
+    method: 'POST',
+    body: { topic: 'kettle strike' },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.json.clip.durationSec, 20);
+  assert.equal(res.json.clip.beats.length, 4);
+  assert.equal(res.json.clip.source, 'live-nim');
+  assert.equal(res.json.clip.safetyChecked, true);
+  assert.ok(reviewedText.includes('CLIP-MARK'), 'live clip never reached safety review');
+  const pool = await read('live-clip-pool');
+  assert.equal(pool.clips.length, 1);
+  assert.equal(pool.clips[0].id, res.json.clip.id);
+});
+
+await test('generate-clip fails closed on safety errors and flagged clips', async () => {
+  safety = 'http500';
+  const strictFail = await call('generate-clip', { qs: '?strict=1', method: 'POST', body: { topic: 'test' } });
+  assert.equal(strictFail.status, 503);
+
+  safety = 'flag-clip';
+  const strictFlagged = await call('generate-clip', { qs: '?strict=1', method: 'POST', body: { topic: 'test' } });
+  assert.equal(strictFlagged.status, 503);
+
+  const safeFallback = await call('generate-clip', { method: 'POST', body: { topic: 'test' } });
+  assert.equal(safeFallback.status, 200);
+  assert.equal(safeFallback.json.clip.source, 'edition-fallback');
+  assert.equal(safeFallback.json.clip.safetyChecked, true);
+  assert.ok(!/CLIP-MARK/.test(JSON.stringify(safeFallback.json.clip)));
+});
+
+await test('generate-clip cooldown serves cached-nim from Blobs pool without extra writer calls', async () => {
+  const first = await call('generate-clip', { method: 'POST', body: {} });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.clip.source, 'live-nim');
+  const writesAfterFirst = calls.writer;
+
+  const second = await call('generate-clip', {
+    method: 'POST',
+    body: {},
+    env: { CLIP_COOLDOWN_MS: '60000' },
+  });
+  assert.equal(second.status, 200);
+  assert.equal(second.json.clip.source, 'cached-nim');
+  assert.equal(second.json.clip.id, first.json.clip.id);
+  assert.equal(calls.writer, writesAfterFirst);
 });
 
 console.log(`\n${passed} tests passed.`);

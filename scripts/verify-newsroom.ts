@@ -499,6 +499,61 @@ await test('generate-clip cooldown serves cached-nim from Blobs pool without ext
   assert.equal(calls.writer, writesAfterFirst);
 });
 
+await test('broadcast-api /now, /playlist, /health, and /audio-feed return structured playout', async () => {
+  await call('newsroom-morning');
+  await work();
+
+  const health = await call('broadcast-api', { qs: '/health' });
+  assert.equal(health.status, 200);
+  assert.equal(health.json.status, 'operational');
+  assert.equal(health.json.fictionLabel, 'SATIRICAL FICTION — AI GENERATED');
+
+  const now = await call('broadcast-api', { qs: '/now' });
+  assert.equal(now.status, 200);
+  assert.equal(now.json.label, 'SATIRICAL FICTION — AI GENERATED');
+  assert.ok(now.json.nowPlaying && now.json.nextUp);
+
+  const playlist = await call('broadcast-api', { qs: '/playlist' });
+  assert.equal(playlist.status, 200);
+  assert.ok(playlist.json.purpTvFeed && Array.isArray(playlist.json.purpTvFeed.items));
+  assert.ok(playlist.json.items.length >= 2);
+
+  const audioJson = await call('broadcast-api', { qs: '/audio-feed' });
+  assert.equal(audioJson.status, 200);
+  assert.equal(audioJson.json.channel, 'RFN RADIO');
+});
+
+await test('broadcast-api /audio-feed?format=rss returns valid RSS 2.0 XML with enclosure', async () => {
+  const rss = await call('broadcast-api', { qs: '/audio-feed?format=rss' });
+  assert.equal(rss.status, 200);
+  assert.ok(rss.text.includes('<rss version="2.0"'));
+  assert.ok(rss.text.includes('<enclosure'));
+  assert.ok(rss.text.includes('RFN Radio'));
+});
+
+await test('broadcast-api respects RFN_BROADCAST_KILL_SWITCH and tracks playout metrics', async () => {
+  const killEnv = { RFN_BROADCAST_KILL_SWITCH: '1' };
+  const health = await call('broadcast-api', { qs: '/health', env: killEnv });
+  assert.equal(health.status, 200);
+  assert.equal(health.json.killSwitchActive, true);
+  assert.equal(health.json.status, 'standby-kill-switch');
+
+  const blocked = await call('generate-clip', { method: 'POST', body: {}, env: killEnv });
+  assert.equal(blocked.status, 503);
+
+  const inc = await call('broadcast-api', {
+    qs: '/metrics',
+    method: 'POST',
+    body: { event: 'playStart' },
+  });
+  assert.equal(inc.status, 200);
+  assert.equal(inc.json.metrics.playStarts, 1);
+
+  const got = await call('broadcast-api', { qs: '/metrics' });
+  assert.equal(got.status, 200);
+  assert.equal(got.json.metrics.playStarts, 1);
+});
+
 console.log(`\n${passed} tests passed.`);
 await blobs!.stop();
 ai.close();

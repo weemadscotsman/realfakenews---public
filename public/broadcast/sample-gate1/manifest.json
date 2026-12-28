@@ -1,0 +1,76 @@
+{
+  "clipId": "rfn-resistance-evening-2026-12-28",
+  "editionId": "evening-2026-12-28",
+  "storyId": "evening-2026-12-28-resistance",
+  "fictionLabel": "SATIRICAL FICTION — AI GENERATED",
+  "headline": "Smart Fridge vs Toast",
+  "durationSec": 21.85,
+  "videoUrl": "/broadcast/sample-gate1/clip.mp4",
+  "audioUrl": "/broadcast/sample-gate1/radio.mp3",
+  "captionsUrl": "/broadcast/sample-gate1/captions.vtt",
+  "transcriptUrl": "/broadcast/sample-gate1/transcript.txt",
+  "coverUrl": "/broadcast/sample-gate1/cover.jpg",
+  "videoSizeBytes": 1016255,
+  "audioSizeBytes": 350710,
+  "speakers": [
+    {
+      "speaker": "Laundry Basket #42",
+      "voiceId": "en-GB-RyanNeural",
+      "startSec": 0.4,
+      "endSec": 8.13,
+      "durationSec": 7.73
+    },
+    {
+      "speaker": "Sheila (Roomba)",
+      "voiceId": "en-AU-NatashaNeural",
+      "startSec": 8.35,
+      "endSec": 14.28,
+      "durationSec": 5.93
+    },
+    {
+      "speaker": "Laundry Basket #42",
+      "voiceId": "en-GB-RyanNeural",
+      "startSec": 14.5,
+      "endSec": 21.2,
+      "durationSec": 6.7
+    }
+  ],
+  "promotion": {
+    "promoId": "conspiracy-coloring-book",
+    "name": "My First Conspiracy Coloring Book",
+    "pitch": "Color the great SmartKettle chip smuggling row while sipping tea in your panic room. Felt-tips at the ready for anyone who reads Real Fake News.",
+    "clickUrl": "https://realfakenewz.netlify.app/.netlify/functions/promo-click?id=conspiracy-coloring-book&edition=evening-2026-12-28&slot=slot-1"
+  },
+  "sourceLinks": [
+    "https://realfakenewz.netlify.app/article/smart-fridge-files-restraining-order-against-toast-for-excessive-resistance-evening-2026-12-28"
+  ],
+  "safetyReceipt": {
+    "receiptId": "sr-my7u3q5s-8a2e722e",
+    "clipId": "rfn-resistance-evening-2026-12-28",
+    "status": "reviewed",
+    "flaggedIds": [],
+    "model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+    "notes": [],
+    "spokenWordCount": 42,
+    "checkedAt": "2026-12-28T22:13:55.121Z"
+  },
+  "qc": {
+    "passed": true,
+    "file": "broadcast-16x9.mp4",
+    "sizeBytes": 1016255,
+    "durationSec": 21.85,
+    "hasH264Video": true,
+    "hasAacAudio": true,
+    "resolution": "1280x720",
+    "meanVolumeDb": -19.4,
+    "blackFramesCount": 0,
+    "notes": []
+  },
+  "providers": {
+    "script": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "safety": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "voice": "edge-tts-neural",
+    "renderer": "ffmpeg 7.1 (libx264 + AAC + drawtext + subtitles)"
+  },
+  "renderedAt": "2026-12-28T22:14:42.013Z"
+}

@@ -14,6 +14,12 @@
   [functions.newsroom-evening]
   schedule = "0 18 * * *"
 
+# RFN Broadcast Control API redirect (MUST precede SPA catch-all)
+[[redirects]]
+  from = "/api/broadcast/*"
+  to = "/.netlify/functions/broadcast-api/:splat"
+  status = 200
+
 # SPA redirect — all routes go to index.html
 [[redirects]]
   from = "/*"

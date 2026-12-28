@@ -410,6 +410,12 @@ export default async (req: Request): Promise<Response> => {
   }
 
   const url = new URL(req.url);
+  if (process.env.RFN_BROADCAST_KILL_SWITCH === '1') {
+    return new Response(
+      JSON.stringify({ error: 'Broadcast generation is temporarily paused by kill switch.' }),
+      { status: 503, headers: RESPONSE_HEADERS }
+    );
+  }
   let body: any = {};
   if (req.method === 'POST') {
     try {

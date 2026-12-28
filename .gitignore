@@ -31,3 +31,6 @@ npm-debug.log*
 
 # Local backup folders
 _backup_*/
+
+# Local scratch broadcast renders
+broadcast-out/

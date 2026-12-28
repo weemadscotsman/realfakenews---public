@@ -8,9 +8,12 @@ import {
   VolumeX,
   Video,
   Tv,
+  Radio,
+  Film,
   ExternalLink,
   Loader2,
   Maximize2,
+  FileText,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useNewsroom } from '@/context/NewsroomContext';
@@ -279,8 +282,9 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
   const [generating, setGenerating] = useState(false);
   const [recording, setRecording] = useState(false);
   const [topicInput, setTopicInput] = useState('');
-  const [statusNote, setStatusNote] = useState<string>('24/7 AI Broadcast Studio Ready');
+  const [statusNote, setStatusNote] = useState<string>('Scheduled Playout · On-Demand Studio');
   const [displaySec, setDisplaySec] = useState(0);
+  const [studioMode, setStudioMode] = useState<'canvas' | 'master-mp4'>('canvas');
 
   const editionClips = useMemo(() => buildClipsFromEdition(edition), [edition]);
 
@@ -858,22 +862,38 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
       <div className="bg-gray-950 rounded-2xl border-2 border-red-700/70 overflow-hidden shadow-2xl">
         {/* Studio Header */}
         <div className="px-5 py-3.5 bg-gradient-to-r from-red-950/90 via-gray-950 to-purple-950/80 border-b border-gray-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-xs font-mono font-black uppercase">
               <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-              On Air · 20s Clips
+              RFN LIVE · 20s Clips
             </span>
             <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">
               <Tv className="w-5 h-5 text-red-400" />
-              RFNN Live Broadcast Studio
+              RFNN Broadcast Studio
             </h2>
+            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-600/40 text-[10px] font-mono font-bold uppercase">
+              SATIRICAL FICTION — AI GENERATED
+            </span>
           </div>
 
-          <div className="flex items-center gap-3 text-xs font-mono text-gray-300">
-            <span>{statusNote}</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-gray-300">
+            <Link
+              to="/radio"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-900/50 hover:bg-amber-800/60 text-amber-200 border border-amber-700/50 font-bold transition-colors"
+            >
+              <Radio className="w-3.5 h-3.5" /> RFN Radio
+            </Link>
+            <a
+              href="/api/broadcast/playlist"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-purple-900/50 hover:bg-purple-800/60 text-purple-200 border border-purple-700/50 font-bold transition-colors"
+            >
+              PURP TV Feed
+            </a>
             {!standalone && (
               <Link
-                to="/tv"
+                to="/live"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white font-bold transition-colors"
               >
                 <Maximize2 className="w-3.5 h-3.5" /> Full Studio
@@ -882,21 +902,106 @@ export function LiveNewsBroadcast({ standalone = false }: LiveNewsBroadcastProps
           </div>
         </div>
 
-        {/* 16:9 Live Broadcast Canvas */}
+        {/* Mode Switcher Bar */}
+        <div className="px-5 py-2 bg-gray-900/90 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setStudioMode('canvas')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-bold transition-colors ${
+                studioMode === 'canvas'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-black/50 text-gray-300 hover:bg-gray-800'
+              }`}
+            >
+              <Tv className="w-3.5 h-3.5" /> 24/7 Canvas Studio
+            </button>
+            <button
+              onClick={() => {
+                setStudioMode('master-mp4');
+                setIsPlaying(false);
+                void fetch('/api/broadcast/metrics', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ event: 'playStart' }),
+                }).catch(() => {});
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-bold transition-colors ${
+                studioMode === 'master-mp4'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-black/50 text-gray-300 hover:bg-gray-800'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5" /> Gate 1 Master (MP4 + Neural Voice)
+            </button>
+          </div>
+          <span className="text-gray-400">{statusNote}</span>
+        </div>
+
+        {/* 16:9 Live Broadcast Stage */}
         <div className="relative bg-black aspect-video w-full overflow-hidden">
           <canvas
             ref={canvasRef}
             width={CANVAS_W}
             height={CANVAS_H}
-            className="w-full h-full block"
+            className={`w-full h-full ${studioMode === 'canvas' ? 'block' : 'hidden'}`}
           />
-          {recording && (
+          {studioMode === 'master-mp4' && (
+            <video
+              controls
+              playsInline
+              poster="/broadcast/sample-gate1/cover.jpg"
+              className="w-full h-full bg-black object-contain"
+              onEnded={() => {
+                void fetch('/api/broadcast/metrics', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ event: 'completion' }),
+                }).catch(() => {});
+              }}
+            >
+              <source src="/broadcast/sample-gate1/clip.mp4" type="video/mp4" />
+              <track
+                kind="captions"
+                src="/broadcast/sample-gate1/captions.vtt"
+                srcLang="en"
+                label="English"
+                default
+              />
+            </video>
+          )}
+          {studioMode === 'canvas' && recording && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-red-600/95 text-white text-xs font-mono font-bold flex items-center gap-2 shadow-lg">
               <span className="w-2 h-2 rounded-full bg-white animate-ping" />
               RECORDING WEBM ({Math.floor(displaySec)}s / 20s)
             </div>
           )}
         </div>
+
+        {studioMode === 'master-mp4' && (
+          <div className="px-5 py-2.5 bg-emerald-950/30 border-t border-emerald-800/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-emerald-200">
+            <span>
+              FFmpeg 7.1 Ken Burns MP4 baseline (1280×720 H.264/AAC) with hard-burned watermark &amp; audio-timed captions.
+            </span>
+            <div className="flex items-center gap-3">
+              <a
+                href="/broadcast/sample-gate1/radio.mp3"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-white inline-flex items-center gap-1"
+              >
+                <Radio className="w-3.5 h-3.5" /> MP3 Audio
+              </a>
+              <a
+                href="/broadcast/sample-gate1/transcript.txt"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-white inline-flex items-center gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" /> Transcript
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* Controls Bar */}
         <div className="p-4 bg-gray-900 border-t border-gray-800 space-y-3">
